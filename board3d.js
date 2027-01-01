@@ -294,11 +294,11 @@
       this.renderer.domElement.style.height = '100%';
       this.renderer.domElement.style.touchAction = 'none';
 
-      // Metallic PBR studio lighting so Silver-White & Navy-Metallic Black gleam brilliantly!
-      const hemi = new THREE.HemisphereLight(0xF6F9FF, 0x263142, 1.15);
+      // Warm balanced lighting to show true #7F665E mocha-bronze & warm ivory tones clearly
+      const hemi = new THREE.HemisphereLight(0xFFF9F2, 0x3D322E, 1.15);
       this.scene.add(hemi);
 
-      const keyLight = new THREE.DirectionalLight(0xFFF6EA, 1.75);
+      const keyLight = new THREE.DirectionalLight(0xFFF6EC, 1.65);
       keyLight.position.set(7.5, 13.5, 8.5);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.width = 1024;
@@ -314,25 +314,25 @@
       keyLight.shadow.radius = 2.4;
       this.scene.add(keyLight);
 
-      const rimLight = new THREE.DirectionalLight(0xB8D4FF, 1.35);
+      const rimLight = new THREE.DirectionalLight(0xFFEAD8, 1.15);
       rimLight.position.set(-7, 8, -9);
       this.scene.add(rimLight);
 
-      const frontFill = new THREE.DirectionalLight(0xE8F1FF, 0.85);
+      const frontFill = new THREE.DirectionalLight(0xFFF2E6, 0.8);
       frontFill.position.set(-4, 6, 10);
       this.scene.add(frontFill);
 
-      // White pieces: Silver / Metallic White
+      // White pieces: Matching Warm Pearl Ivory (harmonizes cleanly with #7F665E)
       this.whiteMat = new THREE.MeshStandardMaterial({
-        color: 0xEBF0F6,
-        roughness: 0.22,
-        metalness: 0.56,
+        color: 0xF4EAE0,
+        roughness: 0.26,
+        metalness: 0.22,
       });
-      // Black pieces: Dark Navy Blue / Metallic Black
+      // Black pieces: Exact user-requested #7F665E (polished mocha / rosewood-bronze)
       this.blackMat = new THREE.MeshStandardMaterial({
-        color: 0x1A2A44,
-        roughness: 0.24,
-        metalness: 0.62,
+        color: 0x7F665E,
+        roughness: 0.28,
+        metalness: 0.32,
       });
       this.crossTex = makeCrossTexture();
 
