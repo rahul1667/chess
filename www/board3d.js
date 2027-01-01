@@ -325,17 +325,18 @@
       frontFill.position.set(-4, 6, 10);
       this.scene.add(frontFill);
 
-      // White pieces: Exact user-requested #FBF5DE (soft warm champagne cream)
+      // High-contrast Luxury 3D Staunton Colors (pop crisply on BOTH #F5D9B8 Peach & #171717 Charcoal!)
+      // White pieces: Crisp Pearl Ivory
       this.whiteMat = new THREE.MeshStandardMaterial({
-        color: 0xFBF5DE,
-        roughness: 0.25,
-        metalness: 0.2,
+        color: 0xF8F4EC,
+        roughness: 0.24,
+        metalness: 0.14,
       });
-      // Black pieces: Piano Black Gloss (#252324, ultra-shiny lacquer finish)
+      // Black pieces: Rich Polished Mahogany-Bronze (#8C4A2B) — unmistakably visible on charcoal squares!
       this.blackMat = new THREE.MeshStandardMaterial({
-        color: 0x252324,
-        roughness: 0.12,
-        metalness: 0.58,
+        color: 0x8C4A2B,
+        roughness: 0.22,
+        metalness: 0.28,
       });
       this.crossTex = makeCrossTexture();
 
@@ -531,7 +532,7 @@
               toX: pos.x,
               toZ: pos.z,
               startedAt: performance.now(),
-              duration: 210,
+              duration: 185,
             });
           }
         }
@@ -621,14 +622,14 @@
       const tick = (now) => {
         this.rafId = requestAnimationFrame(tick);
 
-        // Smooth 3D piece arc hop animations
+        // Smooth flat surface slide animation (no frog-like jump/hop!)
         for (let i = this.animations.length - 1; i >= 0; i--) {
           const a = this.animations[i];
           const t = Math.min(1, (now - a.startedAt) / a.duration);
           const ease = 1 - Math.pow(1 - t, 3);
           a.mesh.position.x = a.fromX + (a.toX - a.fromX) * ease;
           a.mesh.position.z = a.fromZ + (a.toZ - a.fromZ) * ease;
-          a.mesh.position.y = Math.sin(t * Math.PI) * 0.55;
+          a.mesh.position.y = 0;
           if (t >= 1) {
             a.mesh.position.set(a.toX, 0, a.toZ);
             this.animations.splice(i, 1);

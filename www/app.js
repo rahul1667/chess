@@ -537,15 +537,7 @@
       showGameOverModal(record.status.result, record.status.winner);
     } else {
       startClockIfNeeded();
-      if (appState.mode === 'pvp') {
-        // Smooth Auto-Flip camera 180° after piece hop finishes so the active player ALWAYS gets the hero 3D view!
-        setTimeout(() => {
-          if (appState.mode === 'pvp' && appState.screen === 'game' && !isGameEffectivelyOver()) {
-            appState.flipped = appState.game.turn === E.BLACK;
-            renderAll(false);
-          }
-        }, 300);
-      } else if (appState.mode === 'ai' && appState.game.turn !== appState.playerSide) {
+      if (appState.mode === 'ai' && appState.game.turn !== appState.playerSide) {
         scheduleAiMove();
       }
     }
@@ -640,9 +632,6 @@
     appState.selected = null;
     appState.legalForSelected = [];
     appState.hintMove = null;
-    if (appState.mode === 'pvp') {
-      appState.flipped = appState.game.turn === E.BLACK;
-    }
     renderAll(true);
     startClockIfNeeded();
     if (appState.mode === 'ai' && appState.game.turn !== appState.playerSide) scheduleAiMove();
