@@ -40,22 +40,39 @@
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         throw new Error('Camera/Mic not supported in this browser (HTTPS required).');
       }
+      const audioConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+
+      // 1st attempt: Front camera with flexible constraints
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-          video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+          audio: audioConstraints,
+          video: { facingMode: 'user' },
         });
         this.micEnabled = true;
-        this.camEnabled = true;
+        this.camEnabled = stream.getVideoTracks().length > 0;
         return stream;
-      } catch {
-        // Fallback to audio-only if camera permission denied or unavailable
+      } catch (err1) {
+        console.warn('Front camera constraint failed, retrying video:true', err1?.name || err1);
+      }
+
+      // 2nd attempt: Universal fallback (works on all laptops & Android/iOS cameras)
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: audioConstraints,
+          video: true,
+        });
+        this.micEnabled = true;
+        this.camEnabled = stream.getVideoTracks().length > 0;
+        return stream;
+      } catch (err2) {
+        console.warn('Camera failed, falling back to audio-only', err2?.name || err2);
         const audioOnly = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          audio: audioConstraints,
           video: false,
         });
         this.micEnabled = true;
         this.camEnabled = false;
+        this.cb.onError?.(`Camera unavailable (${err2?.name || 'blocked'}) — audio-only call.`);
         return audioOnly;
       }
     }
@@ -78,6 +95,8 @@
         this.remoteStream = remoteStream;
         this.callActive = true;
         this.cb.onRemoteStream?.(remoteStream);
+        // Send our own cam/mic status right after media connects so both overlays stay accurate
+        this.sendRaw({ type: 'CALL_MEDIA_STATE', micOn: this.micEnabled, camOn: this.camEnabled });
       });
       call.on('close', () => {
         clearTimeout(this.callConnectTimer);

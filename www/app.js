@@ -1231,32 +1231,77 @@
         playTone(830, 0.2, 'sine', 0.08, 0.18);
       },
       onLocalStream: (stream, camOn, micOn) => {
-        els.localVideo.srcObject = stream;
-        els.localVideo.muted = true;
-        els.localVideo.play?.().catch(() => {});
+        // Show video container FIRST so browser decodes & renders video frames immediately!
         els.bottomVideoBox.hidden = false;
         els.callControlsStrip.hidden = false;
-        els.localCamOff.hidden = camOn;
+        void els.bottomVideoBox.offsetWidth;
+
+        const video = els.localVideo;
+        video.srcObject = stream;
+        video.muted = true;
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        video.onloadedmetadata = () => video.play?.().catch(() => {});
+        video.play?.().catch(() => {});
+
+        const hasVideo = stream.getVideoTracks().length > 0 && camOn;
+        els.localCamOff.hidden = hasVideo;
         els.toggleMicBtn.classList.toggle('muted', !micOn);
         els.toggleMicBtn.textContent = micOn ? '🎤' : '🔇';
-        els.toggleCamBtn.classList.toggle('muted', !camOn);
-        els.toggleCamBtn.textContent = camOn ? '📷' : '🚫';
+        els.toggleCamBtn.classList.toggle('muted', !hasVideo);
+        els.toggleCamBtn.textContent = hasVideo ? '📷' : '🚫';
         updateGameControlsUI();
         setTimeout(() => board3d?.handleResize(), 80);
       },
       onRemoteStream: (stream) => {
-        els.remoteVideo.srcObject = stream;
-        els.remoteVideo.muted = false;
-        els.remoteVideo.volume = 1;
-        els.remoteVideo.onloadedmetadata = () => {
-          els.remoteVideo.play?.().catch(() => {});
-        };
-        els.remoteVideo.play?.().catch(() => {});
+        // Show video container FIRST (never call play() while display:none on Android/iOS!)
         els.topVideoBox.hidden = false;
+        void els.topVideoBox.offsetWidth;
+
+        const video = els.remoteVideo;
+        video.srcObject = stream;
+        video.muted = false;
+        video.volume = 1;
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+
+        const forcePlay = () => video.play?.().catch(() => {});
+        const updateRemoteCamBadge = () => {
+          const tracks = stream.getVideoTracks();
+          const active = tracks.length > 0 && tracks.some((t) => t.readyState === 'live' && t.enabled);
+          els.remoteCamOff.hidden = active;
+        };
+
+        video.onloadedmetadata = () => {
+          forcePlay();
+          updateRemoteCamBadge();
+        };
+        video.oncanplay = () => {
+          forcePlay();
+          updateRemoteCamBadge();
+        };
+        stream.getVideoTracks().forEach((track) => {
+          track.onunmute = () => {
+            forcePlay();
+            updateRemoteCamBadge();
+          };
+          track.onmute = () => {
+            updateRemoteCamBadge();
+          };
+        });
+        stream.onaddtrack = () => {
+          forcePlay();
+          updateRemoteCamBadge();
+        };
+
+        forcePlay();
+        updateRemoteCamBadge();
         els.callStatusLabel.textContent = 'Live Call';
-        const hasLiveVideo = stream.getVideoTracks().some((t) => t.readyState === 'live');
-        if (!hasLiveVideo) els.remoteCamOff.hidden = false;
-        setTimeout(() => board3d?.handleResize(), 80);
+        setTimeout(() => {
+          forcePlay();
+          updateRemoteCamBadge();
+          board3d?.handleResize();
+        }, 250);
       },
       onCallState: (st) => {
         if (st === 'calling') {
