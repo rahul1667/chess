@@ -272,7 +272,7 @@
         this.scene = new THREE.Scene();
         this.scene.background = new THREE.Color(THEMES[this.theme].bg);
 
-        this.camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 100);
+        this.camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 150);
         this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         this.renderer.setSize(w, h);
@@ -422,11 +422,21 @@
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
 
-      // Responsive auto-fit so the FULL 3D board fills the screen cleanly with zero zoom/clip
-      const baseDist = aspect < 0.85 ? 14.8 : aspect < 1.05 ? 13.6 : 12.2;
-      const dist = baseDist * (aspect < 0.72 ? 1.12 : 1.0);
+      // Exact trigonometric frustum fit so ALL 8 files (a-h), ALL 8 ranks (1-8),
+      // ALL 32 pieces, and the full wooden border are 100% visible on EVERY aspect ratio
+      const vFovRad = (this.camera.fov * Math.PI) / 180;
+      const tanHalfV = Math.tan(vFovRad / 2);
+      const tanHalfH = tanHalfV * aspect;
+
+      // Account for the front-facing corner perspective slightly widening closer ranks
+      const elev = aspect < 0.85 ? 1.0 : aspect < 1.15 ? 0.9 : 0.82;
+      const halfBoardW = 4.72; // half of board + wooden frame (4.59 + tiny margin)
+      const halfBoardD = 4.72;
+      const distForWidth = halfBoardW / tanHalfH + halfBoardD * Math.cos(elev) * 0.65;
+      const distForHeight = (halfBoardD * Math.sin(elev) + 1.55) / tanHalfV;
+
+      const dist = Math.max(distForWidth, distForHeight) * 1.03;
       const angleY = this.flipped ? Math.PI : 0;
-      const elev = aspect < 0.85 ? 0.94 : 0.82; // slightly steeper on portrait phones for super easy taps!
 
       const horizontal = Math.cos(elev) * dist;
       const camY = Math.sin(elev) * dist;
@@ -435,7 +445,7 @@
         camY,
         Math.cos(angleY) * horizontal
       );
-      this.camera.lookAt(0, 0.15, 0);
+      this.camera.lookAt(0, 0.18, 0);
     }
 
     handleResize() {
