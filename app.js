@@ -23,8 +23,18 @@
     gameOverShown: false,
     timeControlSec: 0,
     clocks: { w: 0, b: 0 },
+    spentMs: { w: 0, b: 0 },
+    moveTimesMs: [], // per-ply duration aligned with game.history
+    turnStartedAt: null,
     clockInterval: null,
     clockExpiredWinner: null,
+    resignedWinner: null,
+    online: null,
+    onlineColor: null, // 'w' | 'b'
+    onlineOpponentId: null,
+    onlineConnected: false,
+    rematchRequestedByMe: false,
+    rematchRequestedByPeer: false,
     soundOn: localStorage.getItem(STORAGE_SOUND) !== '0',
     theme: localStorage.getItem(STORAGE_THEME) || 'wood',
     stats: loadStats(),
@@ -50,12 +60,19 @@
     bottomCaptured: document.getElementById('bottomCaptured'),
     topMaterial: document.getElementById('topMaterial'),
     bottomMaterial: document.getElementById('bottomMaterial'),
+    topTurnTimer: document.getElementById('topTurnTimer'),
+    bottomTurnTimer: document.getElementById('bottomTurnTimer'),
     topClock: document.getElementById('topClock'),
     bottomClock: document.getElementById('bottomClock'),
     evalFillWhite: document.getElementById('evalFillWhite'),
     evalScore: document.getElementById('evalScore'),
     modeAiBtn: document.getElementById('modeAiBtn'),
     modePvpBtn: document.getElementById('modePvpBtn'),
+    modeOnlineBtn: document.getElementById('modeOnlineBtn'),
+    onlineBar: document.getElementById('onlineBar'),
+    onlineBarDot: document.getElementById('onlineBarDot'),
+    onlineBarText: document.getElementById('onlineBarText'),
+    openOnlineModalBtn: document.getElementById('openOnlineModalBtn'),
     aiSettings: document.getElementById('aiSettings'),
     difficultySelect: document.getElementById('difficultySelect'),
     sideSelect: document.getElementById('sideSelect'),
@@ -64,6 +81,7 @@
     newGameBtn: document.getElementById('newGameBtn'),
     undoBtn: document.getElementById('undoBtn'),
     hintBtn: document.getElementById('hintBtn'),
+    resignBtn: document.getElementById('resignBtn'),
     flipBtn: document.getElementById('flipBtn'),
     movesList: document.getElementById('movesList'),
     moveCountLabel: document.getElementById('moveCountLabel'),
@@ -76,8 +94,25 @@
     gameOverIcon: document.getElementById('gameOverIcon'),
     gameOverTitle: document.getElementById('gameOverTitle'),
     gameOverSub: document.getElementById('gameOverSub'),
+    gameOverTiming: document.getElementById('gameOverTiming'),
     playAgainBtn: document.getElementById('playAgainBtn'),
     closeGameOverBtn: document.getElementById('closeGameOverBtn'),
+    onlineModal: document.getElementById('onlineModal'),
+    closeOnlineModalBtn: document.getElementById('closeOnlineModalBtn'),
+    onlineModalDot: document.getElementById('onlineModalDot'),
+    onlineModalStatus: document.getElementById('onlineModalStatus'),
+    myFriendId: document.getElementById('myFriendId'),
+    copyIdBtn: document.getElementById('copyIdBtn'),
+    refreshIdBtn: document.getElementById('refreshIdBtn'),
+    sendChallengeForm: document.getElementById('sendChallengeForm'),
+    friendIdInput: document.getElementById('friendIdInput'),
+    onlineClockSelect: document.getElementById('onlineClockSelect'),
+    sendRequestBtn: document.getElementById('sendRequestBtn'),
+    cancelRequestBtn: document.getElementById('cancelRequestBtn'),
+    challengeModal: document.getElementById('challengeModal'),
+    challengeText: document.getElementById('challengeText'),
+    acceptChallengeBtn: document.getElementById('acceptChallengeBtn'),
+    declineChallengeBtn: document.getElementById('declineChallengeBtn'),
     toast: document.getElementById('toast'),
   };
 
@@ -180,6 +215,22 @@
     return `${m}:${String(s).padStart(2, '0')}`;
   }
 
+  function formatDurationShort(ms) {
+    const sec = Math.max(0, ms / 1000);
+    if (sec < 10) return `${sec.toFixed(1)}s`;
+    if (sec < 60) return `${Math.round(sec)}s`;
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  function formatTurnClock(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
   function stopClock() {
     if (appState.clockInterval) {
       clearInterval(appState.clockInterval);
@@ -189,9 +240,8 @@
 
   function startClockIfNeeded() {
     stopClock();
-    if (appState.timeControlSec === 0) return;
-    if (appState.game.history.length === 0) return;
     if (isGameEffectivelyOver()) return;
+    if (!appState.turnStartedAt) appState.turnStartedAt = Date.now();
 
     appState.clockInterval = setInterval(() => {
       if (isGameEffectivelyOver()) {
@@ -199,22 +249,39 @@
         return;
       }
       const side = appState.game.turn;
-      appState.clocks[side] -= 0.25;
-      if (appState.clocks[side] <= 0) {
-        appState.clocks[side] = 0;
-        stopClock();
-        appState.clockExpiredWinner = side === E.WHITE ? E.BLACK : E.WHITE;
-        renderAll();
-        showGameOverModal('timeout', appState.clockExpiredWinner);
-      } else {
-        updateClocksUI();
+      if (appState.timeControlSec > 0 && appState.game.history.length > 0) {
+        appState.clocks[side] -= 0.25;
+        if (appState.clocks[side] <= 0) {
+          appState.clocks[side] = 0;
+          stopClock();
+          appState.clockExpiredWinner = side === E.WHITE ? E.BLACK : E.WHITE;
+          renderAll();
+          showGameOverModal('timeout', appState.clockExpiredWinner);
+          return;
+        }
       }
+      updateClocksUI();
     }, 250);
   }
 
   function updateClocksUI() {
     const bottomColor = appState.flipped ? E.BLACK : E.WHITE;
     const topColor = bottomColor === E.WHITE ? E.BLACK : E.WHITE;
+    const gameOver = isGameEffectivelyOver();
+    const activeTurn = appState.game.turn;
+    const elapsedCurrentMs = (!gameOver && appState.turnStartedAt && appState.game.history.length > 0)
+      ? Math.max(0, Date.now() - appState.turnStartedAt)
+      : 0;
+
+    const timerLabel = (color) => {
+      if (!gameOver && activeTurn === color && appState.game.history.length > 0) {
+        return `⏱ ${formatTurnClock(elapsedCurrentMs)}`;
+      }
+      return `Tot ${formatTurnClock(appState.spentMs[color] || 0)}`;
+    };
+
+    els.topTurnTimer.textContent = timerLabel(topColor);
+    els.bottomTurnTimer.textContent = timerLabel(bottomColor);
 
     els.topClock.textContent = formatClock(appState.clocks[topColor]);
     els.bottomClock.textContent = formatClock(appState.clocks[bottomColor]);
@@ -224,7 +291,7 @@
 
   // ---------- Game Flow Helpers ----------
   function isGameEffectivelyOver() {
-    if (appState.clockExpiredWinner) return true;
+    if (appState.clockExpiredWinner || appState.resignedWinner) return true;
     const status = E.getGameStatus(appState.game);
     return status.over;
   }
@@ -235,10 +302,27 @@
     if (appState.pendingPromotion) return false;
     if (color !== appState.game.turn) return false;
     if (appState.mode === 'ai' && color !== appState.playerSide) return false;
+    if (appState.mode === 'online') {
+      if (!appState.onlineConnected) return false;
+      if (color !== appState.onlineColor) return false;
+    }
     return true;
   }
 
-  function startNewGame() {
+  function updateModeControlsUI() {
+    const isOnline = appState.mode === 'online';
+    els.modeAiBtn.classList.toggle('active', appState.mode === 'ai');
+    els.modePvpBtn.classList.toggle('active', appState.mode === 'pvp');
+    els.modeOnlineBtn.classList.toggle('active', isOnline);
+    els.aiSettings.style.display = appState.mode === 'ai' ? 'grid' : 'none';
+    els.onlineBar.style.display = isOnline ? 'flex' : 'none';
+    els.undoBtn.style.display = isOnline ? 'none' : 'inline-flex';
+    els.hintBtn.style.display = isOnline ? 'none' : 'inline-flex';
+    els.resignBtn.style.display = isOnline && appState.onlineConnected && !isGameEffectivelyOver() ? 'inline-flex' : 'none';
+    els.clockSelect.disabled = isOnline && appState.onlineConnected;
+  }
+
+  function startNewGame(opts = {}) {
     clearTimeout(appState.aiTimer);
     stopClock();
     appState.game = E.createInitialState();
@@ -249,11 +333,30 @@
     appState.pendingPromotion = null;
     appState.gameOverShown = false;
     appState.clockExpiredWinner = null;
-    appState.flipped = appState.mode === 'ai' && appState.playerSide === E.BLACK;
+    appState.resignedWinner = null;
+    appState.spentMs = { w: 0, b: 0 };
+    appState.moveTimesMs = [];
+    appState.turnStartedAt = Date.now();
+    appState.rematchRequestedByMe = false;
+    appState.rematchRequestedByPeer = false;
+
+    if (typeof opts.timeControlSec === 'number') {
+      appState.timeControlSec = opts.timeControlSec;
+      els.clockSelect.value = String(opts.timeControlSec);
+    }
+
+    if (appState.mode === 'online' && appState.onlineColor) {
+      appState.flipped = appState.onlineColor === E.BLACK;
+    } else {
+      appState.flipped = appState.mode === 'ai' && appState.playerSide === E.BLACK;
+    }
+
     appState.clocks = { w: appState.timeControlSec, b: appState.timeControlSec };
     els.gameOverModal.classList.remove('open');
     els.promoModal.classList.remove('open');
+    els.playAgainBtn.textContent = 'Play Again';
 
+    updateModeControlsUI();
     renderAll();
 
     if (appState.mode === 'ai' && appState.game.turn !== appState.playerSide) {
@@ -284,13 +387,39 @@
     }, delay);
   }
 
-  function executeMove(move) {
+  function executeMove(move, remoteMeta = null) {
+    const moverColor = appState.game.turn;
+    const isFirstMove = appState.game.history.length === 0;
+    const computedMoveMs = remoteMeta && typeof remoteMeta.moveTimeMs === 'number'
+      ? Math.max(0, remoteMeta.moveTimeMs)
+      : (!isFirstMove && appState.turnStartedAt ? Math.max(0, Date.now() - appState.turnStartedAt) : 0);
+
     const record = E.makeMove(appState.game, move);
     if (!record) return;
 
+    appState.moveTimesMs.push(computedMoveMs);
+    appState.spentMs[moverColor] = (appState.spentMs[moverColor] || 0) + computedMoveMs;
+
+    // Sync exact remaining clock if received from opponent
+    if (remoteMeta && typeof remoteMeta.remainingTime === 'number' && appState.timeControlSec > 0) {
+      appState.clocks[moverColor] = Math.max(0, remoteMeta.remainingTime);
+    }
+
+    appState.turnStartedAt = Date.now();
     appState.selected = null;
     appState.legalForSelected = [];
     appState.hintMove = null;
+
+    // Broadcast move to online opponent if this was our local move
+    if (!remoteMeta && appState.mode === 'online' && appState.onlineConnected && appState.online) {
+      appState.online.sendMove({
+        from: record.move.from,
+        to: record.move.to,
+        promotion: record.move.promotion || null,
+        moveTimeMs: computedMoveMs,
+        remainingTime: appState.clocks[moverColor],
+      });
+    }
 
     playMoveSound(record);
     startClockIfNeeded();
@@ -339,30 +468,53 @@
     els.promoModal.classList.add('open');
   }
 
+  function popTimingForUndo() {
+    if (appState.moveTimesMs.length === 0) return;
+    const ms = appState.moveTimesMs.pop();
+    const colorJustUndone = appState.game.turn; // turn reverted already
+    appState.spentMs[colorJustUndone] = Math.max(0, (appState.spentMs[colorJustUndone] || 0) - ms);
+  }
+
   function handleUndo() {
+    if (appState.mode === 'online') return;
     if (appState.game.history.length === 0) return;
     clearTimeout(appState.aiTimer);
     appState.aiThinking = false;
     appState.clockExpiredWinner = null;
+    appState.resignedWinner = null;
     appState.gameOverShown = false;
     els.gameOverModal.classList.remove('open');
 
     if (appState.mode === 'ai') {
-      // Undo AI move + player move so it's player's turn again
       E.undoLastMove(appState.game);
+      popTimingForUndo();
       if (appState.game.turn !== appState.playerSide && appState.game.history.length > 0) {
         E.undoLastMove(appState.game);
+        popTimingForUndo();
       }
     } else {
       E.undoLastMove(appState.game);
+      popTimingForUndo();
     }
 
+    appState.turnStartedAt = Date.now();
     appState.selected = null;
     appState.legalForSelected = [];
     appState.hintMove = null;
     renderAll();
-    if (appState.timeControlSec > 0 && appState.game.history.length > 0) startClockIfNeeded();
+    if (appState.game.history.length > 0) startClockIfNeeded();
     if (appState.mode === 'ai' && appState.game.turn !== appState.playerSide) scheduleAiMove();
+  }
+
+  function getTimingSummaryText() {
+    const wTimes = [];
+    const bTimes = [];
+    appState.moveTimesMs.forEach((ms, idx) => {
+      if (idx % 2 === 0) wTimes.push(ms);
+      else bTimes.push(ms);
+    });
+    const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+    return `White avg: ${formatDurationShort(avg(wTimes))} (${formatTurnClock(appState.spentMs.w)})  •  Black avg: ${formatDurationShort(avg(bTimes))} (${formatTurnClock(appState.spentMs.b)})`;
   }
 
   function handleHint() {
@@ -389,11 +541,19 @@
     if (reason === 'checkmate') {
       title = 'Checkmate!';
       sub = `${winnerName} wins the game.`;
-      icon = appState.mode === 'ai' && winner !== appState.playerSide ? '😔' : '🏆';
+      icon = (appState.mode === 'ai' && winner !== appState.playerSide) || (appState.mode === 'online' && winner !== appState.onlineColor) ? '😔' : '🏆';
     } else if (reason === 'timeout') {
       title = 'Time Out!';
       sub = `${winnerName} wins on time.`;
-      icon = appState.mode === 'ai' && winner !== appState.playerSide ? '⏰' : '🏆';
+      icon = (appState.mode === 'ai' && winner !== appState.playerSide) || (appState.mode === 'online' && winner !== appState.onlineColor) ? '⏰' : '🏆';
+    } else if (reason === 'resign') {
+      title = 'Resigned';
+      sub = `${winnerName} wins by resignation.`;
+      icon = appState.mode === 'online' && winner !== appState.onlineColor ? '🏳️' : '🏆';
+    } else if (reason === 'disconnect') {
+      title = 'Opponent Disconnected';
+      sub = 'Your friend left the online match.';
+      icon = '📡';
     } else if (reason === 'stalemate') {
       title = 'Stalemate';
       sub = 'Draw — no legal moves remaining.';
@@ -408,22 +568,27 @@
       sub = 'Insufficient material to checkmate.';
     }
 
-    // Update local stats (only count vs AI wins/losses/draws, or draws/wins in general)
-    if (appState.mode === 'ai') {
-      if (!winner) appState.stats.draws++;
-      else if (winner === appState.playerSide) appState.stats.wins++;
-      else appState.stats.losses++;
-      saveStats();
-    } else {
-      if (!winner) appState.stats.draws++;
-      else appState.stats.wins++;
+    // Update local stats
+    const myColor = appState.mode === 'online' ? appState.onlineColor : appState.playerSide;
+    if (reason !== 'disconnect') {
+      if (appState.mode === 'ai' || appState.mode === 'online') {
+        if (!winner) appState.stats.draws++;
+        else if (winner === myColor) appState.stats.wins++;
+        else appState.stats.losses++;
+      } else {
+        if (!winner) appState.stats.draws++;
+        else appState.stats.wins++;
+      }
       saveStats();
     }
     renderStats();
+    updateModeControlsUI();
 
     els.gameOverIcon.textContent = icon;
     els.gameOverTitle.textContent = title;
     els.gameOverSub.textContent = sub;
+    els.gameOverTiming.textContent = getTimingSummaryText();
+    els.playAgainBtn.textContent = appState.mode === 'online' && appState.onlineConnected ? 'Request Rematch' : 'Play Again';
     els.gameOverModal.classList.add('open');
   }
 
@@ -608,6 +773,12 @@
     const nameFor = (color) => {
       const sideLabel = color === E.WHITE ? 'White' : 'Black';
       if (appState.mode === 'pvp') return `Player (${sideLabel})`;
+      if (appState.mode === 'online') {
+        if (!appState.onlineConnected) return `Friend (${sideLabel})`;
+        return color === appState.onlineColor
+          ? `You (${sideLabel})`
+          : `Friend ${appState.onlineOpponentId || ''} (${sideLabel})`;
+      }
       return color === appState.playerSide
         ? `You (${sideLabel})`
         : `Computer (${diffLabel(appState.difficulty)})`;
@@ -645,10 +816,21 @@
   }
 
   function renderStatus() {
+    if (appState.resignedWinner) {
+      const w = appState.resignedWinner === E.WHITE ? 'White' : 'Black';
+      els.statusText.textContent = `Resigned — ${w} wins`;
+      els.statusDot.className = 'status-dot check';
+      return;
+    }
     if (appState.clockExpiredWinner) {
       const w = appState.clockExpiredWinner === E.WHITE ? 'White' : 'Black';
       els.statusText.textContent = `Time Out — ${w} wins`;
       els.statusDot.className = 'status-dot check';
+      return;
+    }
+    if (appState.mode === 'online' && !appState.onlineConnected) {
+      els.statusText.textContent = 'Waiting for friend...';
+      els.statusDot.className = 'status-dot';
       return;
     }
 
@@ -703,11 +885,15 @@
       const bMove = hist[i + 1];
       const wLatest = i === hist.length - 1;
       const bLatest = i + 1 === hist.length - 1;
+      const wTime = appState.moveTimesMs[i];
+      const bTime = appState.moveTimesMs[i + 1];
+      const wTimeHtml = typeof wTime === 'number' && i > 0 ? `<span class="move-time">${formatDurationShort(wTime)}</span>` : '';
+      const bTimeHtml = bMove && typeof bTime === 'number' ? `<span class="move-time">${formatDurationShort(bTime)}</span>` : '';
       rows.push(`
         <div class="move-row">
           <span class="move-num">${num}.</span>
-          <span class="move-san ${wLatest ? 'latest' : ''}">${wMove.san}</span>
-          <span class="move-san ${bLatest ? 'latest' : ''}">${bMove ? bMove.san : ''}</span>
+          <span class="move-san ${wLatest ? 'latest' : ''}"><span>${wMove.san}</span>${wTimeHtml}</span>
+          <span class="move-san ${bLatest ? 'latest' : ''}">${bMove ? `<span>${bMove.san}</span>${bTimeHtml}` : ''}</span>
         </div>
       `);
     }
@@ -721,6 +907,126 @@
     els.statLosses.textContent = String(appState.stats.losses);
   }
 
+  // ---------- Online Friend Setup ----------
+  function initOnlineClient() {
+    if (appState.online || typeof window.RoyalChessOnline !== 'function') return;
+    appState.online = new window.RoyalChessOnline({
+      onStatus: (status, msg, myId) => {
+        els.myFriendId.textContent = myId || '------';
+        els.onlineModalStatus.textContent = msg || status;
+        els.onlineBarText.textContent = status === 'connected'
+          ? `Live vs ${appState.onlineOpponentId || 'Friend'}`
+          : (myId ? `ID: ${myId}` : (msg || 'Connecting...'));
+
+        const dotClass =
+          status === 'connected' ? 'connected'
+            : status === 'ready' ? 'ready'
+              : status === 'error' ? 'error'
+                : 'waiting';
+        els.onlineModalDot.className = `online-dot ${dotClass}`;
+        els.onlineBarDot.className = `online-dot ${dotClass}`;
+
+        const requesting = status === 'requesting';
+        els.sendRequestBtn.style.display = requesting ? 'none' : 'inline-flex';
+        els.cancelRequestBtn.style.display = requesting ? 'inline-flex' : 'none';
+      },
+      onError: (msg) => {
+        showToast(msg);
+      },
+      onIncomingChallenge: ({ fromId, timeControlSec }) => {
+        const tcText = timeControlSec > 0 ? `${Math.round(timeControlSec / 60)} min` : 'Untimed';
+        els.challengeText.textContent = `Player ${fromId} wants to play chess (${tcText}).`;
+        els.challengeModal.classList.add('open');
+        playTone(440, 0.14, 'triangle', 0.08, 0);
+        playTone(554, 0.18, 'triangle', 0.08, 0.14);
+      },
+      onChallengeCancelled: () => {
+        els.challengeModal.classList.remove('open');
+        showToast('Match request was cancelled.');
+      },
+      onDeclined: (fromId) => {
+        showToast(`Player ${fromId || 'Friend'} declined the request.`);
+      },
+      onMatchStart: ({ color, opponentId, timeControlSec }) => {
+        appState.mode = 'online';
+        appState.onlineConnected = true;
+        appState.onlineColor = color;
+        appState.onlineOpponentId = opponentId;
+        els.onlineModal.classList.remove('open');
+        els.challengeModal.classList.remove('open');
+        startNewGame({ timeControlSec });
+        showToast(`Match started! You play ${color === E.WHITE ? 'White' : 'Black'}`);
+      },
+      onRemoteMove: (data) => {
+        if (!appState.onlineConnected) return;
+        const latencyMs = data.sentAt ? Math.max(0, Math.min(2000, Date.now() - data.sentAt)) : 0;
+        executeMove(
+          { from: data.from, to: data.to, promotion: data.promotion || undefined },
+          {
+            moveTimeMs: data.moveTimeMs,
+            remainingTime: typeof data.remainingTime === 'number' ? data.remainingTime : undefined,
+            latencyMs,
+          }
+        );
+      },
+      onRemoteResign: () => {
+        if (isGameEffectivelyOver()) return;
+        stopClock();
+        appState.resignedWinner = appState.onlineColor;
+        renderAll();
+        showGameOverModal('resign', appState.resignedWinner);
+      },
+      onRematchRequest: () => {
+        appState.rematchRequestedByPeer = true;
+        if (appState.rematchRequestedByMe) {
+          acceptRematchAndStart();
+        } else {
+          showToast('Your friend requested a rematch!');
+          els.playAgainBtn.textContent = 'Accept Rematch';
+        }
+      },
+      onRematchAccept: ({ whiteId }) => {
+        const iAmWhite = whiteId === appState.online?.myId;
+        appState.onlineColor = iAmWhite ? E.WHITE : E.BLACK;
+        startNewGame({ timeControlSec: appState.timeControlSec });
+        showToast(`Rematch started! You are ${iAmWhite ? 'White' : 'Black'}`);
+      },
+      onOpponentDisconnected: () => {
+        if (!appState.onlineConnected) return;
+        appState.onlineConnected = false;
+        stopClock();
+        updateModeControlsUI();
+        renderAll();
+        showToast('Opponent disconnected.');
+        if (!appState.gameOverShown) {
+          showGameOverModal('disconnect', null);
+        }
+      },
+    });
+  }
+
+  function acceptRematchAndStart() {
+    if (!appState.online || !appState.onlineConnected) return;
+    // Swap colors for rematch
+    const newColor = appState.onlineColor === E.WHITE ? E.BLACK : E.WHITE;
+    const newWhiteId = newColor === E.WHITE ? appState.online.myId : appState.onlineOpponentId;
+    appState.onlineColor = newColor;
+    appState.online.sendRematchAccept(newWhiteId);
+    startNewGame({ timeControlSec: appState.timeControlSec });
+    showToast(`Rematch started! You are ${newColor === E.WHITE ? 'White' : 'Black'}`);
+  }
+
+  function enterOnlineMode() {
+    appState.mode = 'online';
+    updateModeControlsUI();
+    initOnlineClient();
+    if (appState.online) {
+      appState.online.connect(false);
+    }
+    els.onlineModal.classList.add('open');
+    renderAll();
+  }
+
   // ---------- Event Listeners ----------
   function bindEvents() {
     els.soundToggleBtn.addEventListener('click', () => {
@@ -732,19 +1038,85 @@
     });
 
     els.modeAiBtn.addEventListener('click', () => {
+      if (appState.online && appState.onlineConnected) appState.online.leaveMatch();
+      appState.onlineConnected = false;
       appState.mode = 'ai';
-      els.modeAiBtn.classList.add('active');
-      els.modePvpBtn.classList.remove('active');
-      els.aiSettings.style.display = 'grid';
+      updateModeControlsUI();
       startNewGame();
     });
 
     els.modePvpBtn.addEventListener('click', () => {
+      if (appState.online && appState.onlineConnected) appState.online.leaveMatch();
+      appState.onlineConnected = false;
       appState.mode = 'pvp';
-      els.modePvpBtn.classList.add('active');
-      els.modeAiBtn.classList.remove('active');
-      els.aiSettings.style.display = 'none';
+      updateModeControlsUI();
       startNewGame();
+    });
+
+    els.modeOnlineBtn.addEventListener('click', enterOnlineMode);
+
+    els.openOnlineModalBtn.addEventListener('click', () => {
+      initOnlineClient();
+      if (appState.online && appState.online.status === 'idle') appState.online.connect(false);
+      els.onlineModal.classList.add('open');
+    });
+
+    els.closeOnlineModalBtn.addEventListener('click', () => {
+      els.onlineModal.classList.remove('open');
+    });
+
+    els.copyIdBtn.addEventListener('click', async () => {
+      const id = appState.online?.myId;
+      if (!id) return;
+      try {
+        await navigator.clipboard.writeText(id);
+        showToast(`Copied ID: ${id}`);
+      } catch {
+        showToast(`Your ID: ${id}`);
+      }
+    });
+
+    els.refreshIdBtn.addEventListener('click', () => {
+      if (!appState.online) return;
+      if (appState.onlineConnected) {
+        showToast('Finish or resign current match first.');
+        return;
+      }
+      appState.online.connect(true);
+    });
+
+    els.friendIdInput.addEventListener('input', () => {
+      els.friendIdInput.value = els.friendIdInput.value.replace(/\D/g, '').slice(0, 6);
+    });
+
+    els.sendChallengeForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!appState.online) return;
+      const targetId = els.friendIdInput.value.trim();
+      const tc = Number(els.onlineClockSelect.value);
+      appState.online.sendRequest(targetId, tc);
+    });
+
+    els.cancelRequestBtn.addEventListener('click', () => {
+      appState.online?.cancelOutgoingRequest();
+    });
+
+    els.acceptChallengeBtn.addEventListener('click', () => {
+      appState.online?.acceptIncomingChallenge();
+    });
+
+    els.declineChallengeBtn.addEventListener('click', () => {
+      els.challengeModal.classList.remove('open');
+      appState.online?.declineIncomingChallenge();
+    });
+
+    els.resignBtn.addEventListener('click', () => {
+      if (appState.mode !== 'online' || !appState.onlineConnected || isGameEffectivelyOver()) return;
+      stopClock();
+      appState.online?.sendResign();
+      appState.resignedWinner = appState.onlineColor === E.WHITE ? E.BLACK : E.WHITE;
+      renderAll();
+      showGameOverModal('resign', appState.resignedWinner);
     });
 
     els.difficultySelect.addEventListener('change', () => {
@@ -766,7 +1138,19 @@
       applyTheme(els.themeSelect.value);
     });
 
-    els.newGameBtn.addEventListener('click', startNewGame);
+    els.newGameBtn.addEventListener('click', () => {
+      if (appState.mode === 'online') {
+        if (appState.onlineConnected) {
+          appState.online?.leaveMatch();
+          appState.onlineConnected = false;
+        }
+        els.onlineModal.classList.add('open');
+        updateModeControlsUI();
+        renderAll();
+        return;
+      }
+      startNewGame();
+    });
     els.undoBtn.addEventListener('click', handleUndo);
     els.hintBtn.addEventListener('click', handleHint);
     els.flipBtn.addEventListener('click', () => {
@@ -774,7 +1158,20 @@
       renderAll();
     });
 
-    els.playAgainBtn.addEventListener('click', startNewGame);
+    els.playAgainBtn.addEventListener('click', () => {
+      if (appState.mode === 'online' && appState.onlineConnected) {
+        if (appState.rematchRequestedByPeer) {
+          acceptRematchAndStart();
+        } else {
+          appState.rematchRequestedByMe = true;
+          appState.online?.sendRematchRequest();
+          els.playAgainBtn.textContent = 'Waiting...';
+          showToast('Rematch request sent!');
+        }
+        return;
+      }
+      startNewGame();
+    });
     els.closeGameOverBtn.addEventListener('click', () => {
       els.gameOverModal.classList.remove('open');
     });
@@ -784,6 +1181,7 @@
         appState.selected = null;
         appState.legalForSelected = [];
         els.gameOverModal.classList.remove('open');
+        els.onlineModal.classList.remove('open');
         renderBoard();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -796,6 +1194,8 @@
   function init() {
     els.soundIcon.textContent = appState.soundOn ? '🔊' : '🔇';
     applyTheme(appState.theme);
+    updateModeControlsUI();
+    appState.turnStartedAt = Date.now();
     bindEvents();
     renderAll();
   }

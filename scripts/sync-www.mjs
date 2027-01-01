@@ -10,6 +10,7 @@ const filesToCopy = [
   'styles.css',
   'engine.js',
   'pieces.js',
+  'online.js',
   'app.js',
   'manifest.json',
   'sw.js',
