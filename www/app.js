@@ -24,6 +24,8 @@
     selected: null,
     legalForSelected: [],
     hintMove: null,
+    invalidSquare: null,
+    invalidTimer: null,
     aiThinking: false,
     aiTimer: null,
     pendingPromotion: null,
@@ -190,6 +192,50 @@
     }
     playTone(260, 0.065, 'triangle', 0.09, 0);
     playTone(180, 0.05, 'sine', 0.06, 0.02);
+  }
+
+  function playErrorSound() {
+    if (!appState.soundOn) return;
+    playTone(170, 0.11, 'sawtooth', 0.05, 0);
+    playTone(125, 0.16, 'sawtooth', 0.055, 0.09);
+  }
+
+  function getPieceLabel(pieceType) {
+    const names = {
+      p: 'Pawn (Pyada)',
+      r: 'Rook (Hathi)',
+      n: 'Knight (Ghoda)',
+      b: 'Bishop (Oont)',
+      q: 'Queen (Wazir)',
+      k: 'King (Raja)',
+    };
+    return names[pieceType] || 'Piece';
+  }
+
+  function flashInvalidSquare(r, c, pieceType) {
+    clearTimeout(appState.invalidTimer);
+    appState.invalidSquare = { r, c };
+    playErrorSound();
+
+    const inCheck = E.isInCheck(appState.game, appState.game.turn);
+    const label = getPieceLabel(pieceType);
+    const msg = inCheck
+      ? `✕ Illegal move — your King is in check!`
+      : `✕ ${label} cannot move there!`;
+    showToast(msg);
+
+    // Apply immediately on DOM for instant crisp shake & red X feedback
+    document.querySelectorAll('.square.invalid-move').forEach((el) => el.classList.remove('invalid-move'));
+    const targetSq = els.board.querySelector(`.square[data-r="${r}"][data-c="${c}"]`);
+    if (targetSq) {
+      void targetSq.offsetWidth; // restart animation cleanly
+      targetSq.classList.add('invalid-move');
+    }
+
+    appState.invalidTimer = setTimeout(() => {
+      appState.invalidSquare = null;
+      document.querySelectorAll('.square.invalid-move').forEach((el) => el.classList.remove('invalid-move'));
+    }, 950);
   }
 
   // ---------- Storage & Toast ----------
@@ -705,6 +751,14 @@
           sq.classList.add('hint');
         }
 
+        if (
+          appState.invalidSquare &&
+          appState.invalidSquare.r === r &&
+          appState.invalidSquare.c === c
+        ) {
+          sq.classList.add('invalid-move');
+        }
+
         const piece = board[r][c];
         if (piece && piece.type === 'k' && piece.color === appState.game.turn && status.inCheck) {
           sq.classList.add('in-check');
@@ -765,7 +819,11 @@
           const from = appState.dragFrom;
           appState.dragFrom = null;
           if (from.r === r && from.c === c) return;
-          attemptMove(from, { r, c });
+          const moved = attemptMove(from, { r, c });
+          if (!moved) {
+            const p = appState.game.board[from.r]?.[from.c];
+            flashInvalidSquare(r, c, p?.type);
+          }
         });
 
         frag.appendChild(sq);
@@ -788,6 +846,14 @@
         return;
       }
       if (attemptMove(appState.selected, { r, c })) return;
+
+      // If user clicked another friendly piece, switch selection smoothly.
+      // Otherwise (empty or enemy square that isn't legal), show RED X alert!
+      if (!clickedPiece || !canHumanMoveColor(clickedPiece.color)) {
+        const selectedPiece = appState.game.board[appState.selected.r]?.[appState.selected.c];
+        flashInvalidSquare(r, c, selectedPiece?.type);
+        return;
+      }
     }
 
     if (clickedPiece && canHumanMoveColor(clickedPiece.color)) {
@@ -1136,9 +1202,30 @@
       });
     }
 
-    // Prevent unwanted pinch-zoom / gesture-zoom for rock-solid gameplay stability
+    // Bulletproof zoom lock: stop pinch-zoom, trackpad zoom, and rapid double-tap zoom during play
     document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
     document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('wheel', (e) => {
+      if (e.ctrlKey) e.preventDefault();
+    }, { passive: false });
+
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', (e) => {
+      if (appState.screen !== 'game') return;
+      const now = Date.now();
+      if (now - lastTouchEnd <= 300) {
+        e.preventDefault();
+        // Trigger clean tap click on board if double-tapping a square
+        const target = e.target.closest?.('.square');
+        if (target) {
+          handleSquareClick(Number(target.dataset.r), Number(target.dataset.c));
+        }
+      }
+      lastTouchEnd = now;
+    }, { passive: false });
 
     els.resignBtn.addEventListener('click', () => {
       if (appState.mode !== 'online' || !appState.onlineConnected || isGameEffectivelyOver()) return;
