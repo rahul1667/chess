@@ -1232,6 +1232,8 @@
       },
       onLocalStream: (stream, camOn, micOn) => {
         els.localVideo.srcObject = stream;
+        els.localVideo.muted = true;
+        els.localVideo.play?.().catch(() => {});
         els.bottomVideoBox.hidden = false;
         els.callControlsStrip.hidden = false;
         els.localCamOff.hidden = camOn;
@@ -1244,8 +1246,16 @@
       },
       onRemoteStream: (stream) => {
         els.remoteVideo.srcObject = stream;
+        els.remoteVideo.muted = false;
+        els.remoteVideo.volume = 1;
+        els.remoteVideo.onloadedmetadata = () => {
+          els.remoteVideo.play?.().catch(() => {});
+        };
+        els.remoteVideo.play?.().catch(() => {});
         els.topVideoBox.hidden = false;
         els.callStatusLabel.textContent = 'Live Call';
+        const hasLiveVideo = stream.getVideoTracks().some((t) => t.readyState === 'live');
+        if (!hasLiveVideo) els.remoteCamOff.hidden = false;
         setTimeout(() => board3d?.handleResize(), 80);
       },
       onCallState: (st) => {

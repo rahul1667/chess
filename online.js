@@ -33,6 +33,7 @@
       this.incomingCallObj = null;
       this.micEnabled = true;
       this.camEnabled = true;
+      this.callConnectTimer = null;
     }
 
     async requestLocalMedia() {
@@ -60,18 +61,32 @@
     }
 
     attachCallHandlers(call) {
+      if (this.mediaCall && this.mediaCall !== call) {
+        try { this.mediaCall.close(); } catch {}
+      }
       this.mediaCall = call;
+      clearTimeout(this.callConnectTimer);
+      this.callConnectTimer = setTimeout(() => {
+        if (this.mediaCall === call && !this.remoteStream) {
+          this.endCall(true);
+          this.cb.onError?.('Video call timed out (network/firewall blocked).');
+        }
+      }, 10000);
+
       call.on('stream', (remoteStream) => {
+        clearTimeout(this.callConnectTimer);
         this.remoteStream = remoteStream;
         this.callActive = true;
         this.cb.onRemoteStream?.(remoteStream);
       });
       call.on('close', () => {
+        clearTimeout(this.callConnectTimer);
         if (this.mediaCall === call) {
           this.endCall(false);
         }
       });
       call.on('error', () => {
+        clearTimeout(this.callConnectTimer);
         if (this.mediaCall === call) {
           this.endCall(false);
           this.cb.onError?.('Video call connection failed.');
@@ -114,7 +129,10 @@
       this.cb.onLocalStream?.(this.localStream, this.camEnabled, this.micEnabled);
       this.callActive = true;
 
-      // If caller's PeerJS media call already arrived, answer it; otherwise initiate media call back
+      // Send initial media state so friend sees accurate Cam/Mic status immediately
+      this.sendRaw({ type: 'CALL_MEDIA_STATE', micOn: this.micEnabled, camOn: this.camEnabled });
+
+      // If caller's PeerJS media call already arrived, answer it; otherwise ask caller to dial us
       if (this.incomingCallObj) {
         const call = this.incomingCallObj;
         this.incomingCallObj = null;
@@ -159,6 +177,8 @@
     }
 
     endCall(notifyPeer = true) {
+      clearTimeout(this.callConnectTimer);
+      this.callConnectTimer = null;
       if (notifyPeer && this.conn && this.conn.open) {
         this.sendRaw({ type: 'CALL_END' });
       }
@@ -540,14 +560,22 @@
           this.cb.onIncomingCall?.({ fromId: data.fromId || this.remoteId });
           break;
         case 'CALL_READY':
-          // Friend accepted! Dial them with our live WebRTC media stream
+          // Friend accepted! Reconnect signaling if needed and dial them with our live WebRTC media stream
           if (this.peer && !this.peer.destroyed && this.remoteId && this.localStream) {
-            const call = this.peer.call(PEER_PREFIX + this.remoteId, this.localStream);
-            if (call) {
-              this.attachCallHandlers(call);
-              this.cb.onCallState?.('active');
+            const dial = () => {
+              const call = this.peer.call(PEER_PREFIX + this.remoteId, this.localStream);
+              if (call) {
+                this.attachCallHandlers(call);
+                this.cb.onCallState?.('active');
+              }
+              this.sendRaw({ type: 'CALL_MEDIA_STATE', micOn: this.micEnabled, camOn: this.camEnabled });
+            };
+            if (this.peer.disconnected) {
+              try { this.peer.reconnect(); } catch {}
+              setTimeout(dial, 450);
+            } else {
+              dial();
             }
-            this.sendRaw({ type: 'CALL_MEDIA_STATE', micOn: this.micEnabled, camOn: this.camEnabled });
           }
           break;
         case 'CALL_DECLINE':

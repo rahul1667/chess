@@ -88,6 +88,11 @@ body.theme-slate {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Guarantee HTML [hidden] always hides elements even when CSS sets display:flex/grid! */
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;
