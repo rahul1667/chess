@@ -12,9 +12,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=1.0.8" />
+  <link rel="stylesheet" href="styles.css?v=2.0.0" />
 </head>
-<body class="theme-wood screen-home board-3d">
+<body class="theme-wood screen-home">
   <!-- ================= PAGE 1: HOME LOBBY ================= -->
   <section class="page page-home" id="homePage" aria-label="RoyalChess Home">
     <div class="home-bg-glow" aria-hidden="true"></div>
@@ -278,16 +278,9 @@
           <div class="clock" id="topClock" title="Total active time used (starts at 0:00)">0:00</div>
         </div>
 
-        <!-- Eval Bar + Chessboard -->
-        <div class="board-stage">
-          <div class="eval-bar" title="Position Evaluation (White vs Black)">
-            <div class="eval-fill-white" id="evalFillWhite" style="height: 50%;"></div>
-            <span class="eval-score" id="evalScore">0.0</span>
-          </div>
-
-          <div class="board-frame">
-            <div class="chessboard" id="chessboard" role="grid" aria-label="Interactive chessboard"></div>
-          </div>
+        <!-- Full 3D WebGL Chessboard Stage -->
+        <div class="board-stage board-stage-3d">
+          <div class="board-frame-3d" id="board3dContainer" aria-label="Interactive 3D chessboard"></div>
         </div>
 
         <!-- Bottom Player Bar (ONLY ONE clean turn-based count-up timer) -->
@@ -308,14 +301,13 @@
           <div class="clock" id="bottomClock" title="Total active time used (starts at 0:00)">0:00</div>
         </div>
 
-        <!-- Bottom Horizontal Controls Bar (Single Column) -->
+        <!-- Bottom Horizontal Controls Bar (Single Column, ONLY Full 3D) -->
         <div class="bottom-toolbar" role="toolbar" aria-label="Game controls">
           <button type="button" class="btn btn-primary toolbar-btn" id="newGameBtn">↻ New</button>
           <button type="button" class="btn btn-secondary toolbar-btn" id="undoBtn">↩ Undo</button>
           <button type="button" class="btn btn-secondary toolbar-btn" id="hintBtn">💡 Hint</button>
           <button type="button" class="btn btn-danger toolbar-btn" id="resignBtn" style="display:none;">🏳 Resign</button>
           <button type="button" class="btn btn-secondary toolbar-btn" id="flipBtn">⇅ Flip</button>
-          <button type="button" class="btn btn-secondary toolbar-btn active-3d" id="toggle3dBtn" aria-pressed="true">🧊 3D</button>
           <button type="button" class="btn btn-secondary toolbar-btn" id="openMovesBtn">
             📜 Moves <span class="moves-pill-count" id="moveCountBadge">0</span>
           </button>
@@ -393,11 +385,13 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="engine.js?v=1.0.8"></script>
-  <script src="pieces.js?v=1.0.8"></script>
-  <script src="online.js?v=1.0.8"></script>
-  <script src="app.js?v=1.0.8"></script>
+  <script src="engine.js?v=2.0.0"></script>
+  <script src="pieces.js?v=2.0.0"></script>
+  <script src="board3d.js?v=2.0.0"></script>
+  <script src="online.js?v=2.0.0"></script>
+  <script src="app.js?v=2.0.0"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
       window.addEventListener('load', () => {

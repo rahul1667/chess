@@ -1,38 +1,34 @@
-// RoyalChess — 2-Page Flow (Enhanced Home Lobby + Focused Game Room)
-// Single clean rule-based count-up timer (0:00 -> ↑) for BOTH players + PeerJS Online Friend Play
+// RoyalChess — 2-Page Full 3D Chess (Three.js WebGL + PeerJS Online + Rule-Based 0:00 Timer)
 
 (() => {
   const E = window.ChessEngine;
-  const PIECES = window.CHESS_PIECES;
+  const PIECES = window.CHESS_PIECES; // used for crisp mini captured-piece icons & promo modal
 
   const STORAGE_STATS = 'royalchess_stats_v1';
   const STORAGE_THEME = 'royalchess_theme_v1';
   const STORAGE_SOUND = 'royalchess_sound_v1';
-  const STORAGE_3D = 'royalchess_3d_v1';
 
   const appState = {
     screen: 'home', // 'home' | 'game'
-    selectedLobbyMode: null, // 'ai' | 'pvp' | 'online' | null
-    lobbyAiLevel: 'medium', // 'easy' | 'medium' | 'hard'
-    lobbyAiSide: 'w', // 'w' | 'b' | 'random'
+    selectedLobbyMode: null,
+    lobbyAiLevel: 'medium',
+    lobbyAiSide: 'w',
 
     game: E.createInitialState(),
-    mode: 'ai', // active match mode: 'ai' | 'pvp' | 'online'
+    mode: 'ai', // 'ai' | 'pvp' | 'online'
     difficulty: 'medium',
     playerSide: E.WHITE,
     flipped: false,
     selected: null,
     legalForSelected: [],
     hintMove: null,
-    invalidSquare: null,
-    invalidTimer: null,
     aiThinking: false,
     aiTimer: null,
     pendingPromotion: null,
     gameOverShown: false,
     resignedWinner: null,
 
-    // Single clean rule-based timer (starts at 0:00 for both players, counts UP on active turn)
+    // Single clean rule-based timer (starts at 0:00 for BOTH players, counts UP on active turn)
     spentMs: { w: 0, b: 0 },
     moveTimesMs: [],
     turnStartedAt: null,
@@ -48,14 +44,14 @@
 
     soundOn: localStorage.getItem(STORAGE_SOUND) !== '0',
     theme: localStorage.getItem(STORAGE_THEME) || 'wood',
-    is3d: localStorage.getItem(STORAGE_3D) !== '0',
     stats: loadStats(),
-    dragFrom: null,
   };
 
-  // DOM References
+  let board3d = null;
+  let audioCtx = null;
+  let toastTimer = null;
+
   const els = {
-    // Home elements
     homeSoundBtn: document.getElementById('homeSoundBtn'),
     homeStatWins: document.getElementById('homeStatWins'),
     homeStatDraws: document.getElementById('homeStatDraws'),
@@ -79,9 +75,8 @@
     sendRequestBtn: document.getElementById('sendRequestBtn'),
     cancelRequestBtn: document.getElementById('cancelRequestBtn'),
 
-    // Game Room elements
     backHomeBtn: document.getElementById('backHomeBtn'),
-    board: document.getElementById('chessboard'),
+    board3dContainer: document.getElementById('board3dContainer'),
     statusDot: document.getElementById('statusDot'),
     statusText: document.getElementById('statusText'),
     soundToggleBtn: document.getElementById('soundToggleBtn'),
@@ -99,26 +94,22 @@
     bottomMaterial: document.getElementById('bottomMaterial'),
     topClock: document.getElementById('topClock'),
     bottomClock: document.getElementById('bottomClock'),
-    evalFillWhite: document.getElementById('evalFillWhite'),
-    evalScore: document.getElementById('evalScore'),
     matchModeLabel: document.getElementById('matchModeLabel'),
     newGameBtn: document.getElementById('newGameBtn'),
     undoBtn: document.getElementById('undoBtn'),
     hintBtn: document.getElementById('hintBtn'),
     resignBtn: document.getElementById('resignBtn'),
     flipBtn: document.getElementById('flipBtn'),
-    toggle3dBtn: document.getElementById('toggle3dBtn'),
-    movesList: document.getElementById('movesList'),
-    moveCountLabel: document.getElementById('moveCountLabel'),
-    moveCountBadge: document.getElementById('moveCountBadge'),
     openMovesBtn: document.getElementById('openMovesBtn'),
     movesModal: document.getElementById('movesModal'),
     closeMovesModalBtn: document.getElementById('closeMovesModalBtn'),
+    movesList: document.getElementById('movesList'),
+    moveCountLabel: document.getElementById('moveCountLabel'),
+    moveCountBadge: document.getElementById('moveCountBadge'),
     statWins: document.getElementById('statWins'),
     statDraws: document.getElementById('statDraws'),
     statLosses: document.getElementById('statLosses'),
 
-    // Modals
     promoModal: document.getElementById('promoModal'),
     promoChoices: document.getElementById('promoChoices'),
     gameOverModal: document.getElementById('gameOverModal'),
@@ -135,9 +126,6 @@
     declineChallengeBtn: document.getElementById('declineChallengeBtn'),
     toast: document.getElementById('toast'),
   };
-
-  let audioCtx = null;
-  let toastTimer = null;
 
   // ---------- Audio ----------
   function ensureAudio() {
@@ -200,42 +188,15 @@
     playTone(125, 0.16, 'sawtooth', 0.055, 0.09);
   }
 
-  function getPieceLabel(pieceType) {
-    const names = {
-      p: 'Pawn (Pyada)',
-      r: 'Rook (Hathi)',
-      n: 'Knight (Ghoda)',
-      b: 'Bishop (Oont)',
-      q: 'Queen (Wazir)',
-      k: 'King (Raja)',
-    };
-    return names[pieceType] || 'Piece';
+  function getPieceLabel(t) {
+    return ({ p: 'Pawn (Pyada)', r: 'Rook (Hathi)', n: 'Knight (Ghoda)', b: 'Bishop (Oont)', q: 'Queen (Wazir)', k: 'King (Raja)' })[t] || 'Piece';
   }
 
   function flashInvalidSquare(r, c, pieceType) {
-    clearTimeout(appState.invalidTimer);
-    appState.invalidSquare = { r, c };
     playErrorSound();
-
+    board3d?.flashInvalid(r, c);
     const inCheck = E.isInCheck(appState.game, appState.game.turn);
-    const label = getPieceLabel(pieceType);
-    const msg = inCheck
-      ? `✕ Illegal move — your King is in check!`
-      : `✕ ${label} cannot move there!`;
-    showToast(msg);
-
-    // Apply immediately on DOM for instant crisp shake & red X feedback
-    document.querySelectorAll('.square.invalid-move').forEach((el) => el.classList.remove('invalid-move'));
-    const targetSq = els.board.querySelector(`.square[data-r="${r}"][data-c="${c}"]`);
-    if (targetSq) {
-      void targetSq.offsetWidth; // restart animation cleanly
-      targetSq.classList.add('invalid-move');
-    }
-
-    appState.invalidTimer = setTimeout(() => {
-      appState.invalidSquare = null;
-      document.querySelectorAll('.square.invalid-move').forEach((el) => el.classList.remove('invalid-move'));
-    }, 950);
+    showToast(inCheck ? '✕ Illegal move — your King is in check!' : `✕ ${getPieceLabel(pieceType)} cannot move there!`);
   }
 
   // ---------- Storage & Toast ----------
@@ -248,9 +209,7 @@
   }
 
   function saveStats() {
-    try {
-      localStorage.setItem(STORAGE_STATS, JSON.stringify(appState.stats));
-    } catch {}
+    try { localStorage.setItem(STORAGE_STATS, JSON.stringify(appState.stats)); } catch {}
   }
 
   function showToast(msg) {
@@ -260,19 +219,6 @@
     toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2300);
   }
 
-  function apply3dMode(enabled) {
-    appState.is3d = Boolean(enabled);
-    document.body.classList.toggle('board-3d', appState.is3d);
-    if (els.toggle3dBtn) {
-      els.toggle3dBtn.classList.toggle('active-3d', appState.is3d);
-      els.toggle3dBtn.setAttribute('aria-pressed', String(appState.is3d));
-      els.toggle3dBtn.textContent = appState.is3d ? '🧊 3D' : '▦ 2D';
-    }
-    try {
-      localStorage.setItem(STORAGE_3D, appState.is3d ? '1' : '0');
-    } catch {}
-  }
-
   function applyTheme(theme) {
     appState.theme = theme;
     document.body.classList.remove('theme-wood', 'theme-green', 'theme-slate');
@@ -280,9 +226,8 @@
     document.querySelectorAll('[data-theme-pick]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.themePick === theme);
     });
-    try {
-      localStorage.setItem(STORAGE_THEME, theme);
-    } catch {}
+    board3d?.applyTheme(theme);
+    try { localStorage.setItem(STORAGE_THEME, theme); } catch {}
   }
 
   function toggleSound() {
@@ -290,9 +235,56 @@
     document.querySelectorAll('.sound-icon-mirror').forEach((el) => {
       el.textContent = appState.soundOn ? '🔊' : '🔇';
     });
-    try {
-      localStorage.setItem(STORAGE_SOUND, appState.soundOn ? '1' : '0');
-    } catch {}
+    try { localStorage.setItem(STORAGE_SOUND, appState.soundOn ? '1' : '0'); } catch {}
+  }
+
+  // ---------- 3D Board Init ----------
+  function ensureBoard3D() {
+    if (board3d) {
+      board3d.handleResize();
+      return;
+    }
+    if (typeof window.ChessBoard3D !== 'function') return;
+    board3d = new window.ChessBoard3D(els.board3dContainer, {
+      onSquareClick: (r, c) => handleSquareClick(r, c),
+    });
+    board3d.applyTheme(appState.theme);
+    board3d.setFlipped(appState.flipped);
+  }
+
+  function findCheckedKingPos() {
+    const status = E.getGameStatus(appState.game);
+    if (!status.inCheck) return null;
+    const turn = appState.game.turn;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = appState.game.board[r][c];
+        if (p && p.color === turn && p.type === 'k') return { r, c };
+      }
+    }
+    return null;
+  }
+
+  function render3DBoard(syncPieces = true) {
+    if (!board3d || !board3d.ready) return;
+    const lastRecord = appState.game.history[appState.game.history.length - 1] || null;
+    const lastMove = lastRecord ? lastRecord.move : null;
+
+    if (syncPieces) {
+      board3d.syncBoard(appState.game.board, lastMove);
+    }
+    board3d.setFlipped(appState.flipped);
+    board3d.syncOverlays({
+      selected: appState.selected,
+      legalTargets: appState.legalForSelected.map((m) => ({
+        r: m.to.r,
+        c: m.to.c,
+        isCapture: Boolean(m.captured || m.isEnPassant),
+      })),
+      lastMove,
+      checkKing: findCheckedKingPos(),
+      hintMove: appState.hintMove,
+    });
   }
 
   // ---------- 2-Page Navigation ----------
@@ -307,26 +299,28 @@
     appState.screen = 'home';
     els.gameOverModal.classList.remove('open');
     els.promoModal.classList.remove('open');
+    els.movesModal.classList.remove('open');
     document.body.classList.remove('screen-game');
     document.body.classList.add('screen-home');
     renderStats();
-    window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
   function showGame() {
     appState.screen = 'game';
     document.body.classList.remove('screen-home');
     document.body.classList.add('screen-game');
-    renderAll();
+    // Initialize WebGL after page becomes visible so canvas gets real pixel dimensions
+    requestAnimationFrame(() => {
+      ensureBoard3D();
+      renderAll(true);
+    });
   }
 
   function selectLobbyMode(mode) {
     appState.selectedLobbyMode = mode;
-
     [els.pickAiCard, els.pickPvpCard, els.pickOnlineCard].forEach((c) => {
       c.classList.toggle('active', c.dataset.select === mode);
     });
-
     if (!mode) {
       els.setupDrawer.hidden = true;
       els.setupAi.hidden = true;
@@ -334,23 +328,20 @@
       els.setupOnline.hidden = true;
       return;
     }
-
     els.setupDrawer.hidden = false;
     els.setupAi.hidden = mode !== 'ai';
     els.setupPvp.hidden = mode !== 'pvp';
     els.setupOnline.hidden = mode !== 'online';
-
     if (mode === 'online') {
       initOnlineClient();
       if (appState.online) appState.online.connect(false);
     }
-
     setTimeout(() => {
       els.setupDrawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }, 60);
   }
 
-  // ---------- Rule-Based Single Count-Up Timer (0:00 -> ↑) ----------
+  // ---------- Single Rule-Based Count-Up Timer (0:00 -> ↑) ----------
   function formatClockUp(ms) {
     const totalSec = Math.max(0, Math.floor(ms / 1000));
     const hrs = Math.floor(totalSec / 3600);
@@ -376,10 +367,8 @@
 
   function startClockIfNeeded() {
     stopClock();
-    if (appState.screen !== 'game') return;
-    if (isGameEffectivelyOver()) return;
+    if (appState.screen !== 'game' || isGameEffectivelyOver()) return;
     if (!appState.turnStartedAt) appState.turnStartedAt = Date.now();
-
     appState.clockInterval = setInterval(() => {
       if (appState.screen !== 'game' || isGameEffectivelyOver()) {
         stopClock();
@@ -391,12 +380,7 @@
 
   function getDisplayedTimeMs(color) {
     const base = appState.spentMs[color] || 0;
-    if (
-      appState.screen === 'game' &&
-      !isGameEffectivelyOver() &&
-      appState.game.turn === color &&
-      appState.turnStartedAt
-    ) {
+    if (appState.screen === 'game' && !isGameEffectivelyOver() && appState.game.turn === color && appState.turnStartedAt) {
       return base + Math.max(0, Date.now() - appState.turnStartedAt);
     }
     return base;
@@ -409,29 +393,23 @@
     els.bottomClock.textContent = formatClockUp(getDisplayedTimeMs(bottomColor));
   }
 
-  // ---------- Game Flow Helpers ----------
+  // ---------- Game Flow ----------
   function isGameEffectivelyOver() {
-    if (appState.resignedWinner) return true;
-    return E.getGameStatus(appState.game).over;
+    return Boolean(appState.resignedWinner) || E.getGameStatus(appState.game).over;
   }
 
   function canHumanMoveColor(color) {
-    if (isGameEffectivelyOver()) return false;
-    if (appState.aiThinking) return false;
-    if (appState.pendingPromotion) return false;
+    if (isGameEffectivelyOver() || appState.aiThinking || appState.pendingPromotion) return false;
     if (color !== appState.game.turn) return false;
     if (appState.mode === 'ai' && color !== appState.playerSide) return false;
     if (appState.mode === 'online') {
-      if (!appState.onlineConnected) return false;
-      if (color !== appState.onlineColor) return false;
+      if (!appState.onlineConnected || color !== appState.onlineColor) return false;
     }
     return true;
   }
 
   function getDiffLabel(diff) {
-    if (diff === 'easy') return 'Easy';
-    if (diff === 'hard') return 'Hard';
-    return 'Medium';
+    return diff === 'easy' ? 'Easy' : diff === 'hard' ? 'Hard' : 'Medium';
   }
 
   function updateGameControlsUI() {
@@ -441,21 +419,14 @@
     els.resignBtn.style.display = isOnline && appState.onlineConnected && !isGameEffectivelyOver() ? 'inline-flex' : 'none';
     els.newGameBtn.textContent = isOnline ? '← Leave' : '↻ New';
 
-    if (appState.mode === 'ai') {
-      els.matchModeLabel.textContent = `vs Computer • ${getDiffLabel(appState.difficulty)}`;
-    } else if (appState.mode === 'pvp') {
-      els.matchModeLabel.textContent = '2 Players • Same Device';
-    } else {
-      els.matchModeLabel.textContent = appState.onlineOpponentId
-        ? `Online • Friend ${appState.onlineOpponentId}`
-        : 'Online • Friend';
-    }
+    if (appState.mode === 'ai') els.matchModeLabel.textContent = `vs Computer • ${getDiffLabel(appState.difficulty)}`;
+    else if (appState.mode === 'pvp') els.matchModeLabel.textContent = '2 Players • Same Device';
+    else els.matchModeLabel.textContent = appState.onlineOpponentId ? `Online • Friend ${appState.onlineOpponentId}` : 'Online • Friend';
   }
 
   function startNewGame() {
     clearTimeout(appState.aiTimer);
     stopClock();
-
     appState.game = E.createInitialState();
     appState.selected = null;
     appState.legalForSelected = [];
@@ -470,21 +441,15 @@
     appState.rematchRequestedByMe = false;
     appState.rematchRequestedByPeer = false;
 
-    if (appState.mode === 'online' && appState.onlineColor) {
-      appState.flipped = appState.onlineColor === E.BLACK;
-    } else if (appState.mode === 'ai') {
-      appState.flipped = appState.playerSide === E.BLACK;
-    } else {
-      appState.flipped = false;
-    }
+    if (appState.mode === 'online' && appState.onlineColor) appState.flipped = appState.onlineColor === E.BLACK;
+    else if (appState.mode === 'ai') appState.flipped = appState.playerSide === E.BLACK;
+    else appState.flipped = false;
 
     els.gameOverModal.classList.remove('open');
     els.promoModal.classList.remove('open');
     els.playAgainBtn.textContent = 'Play Again';
 
     showGame();
-    updateGameControlsUI();
-    renderAll();
     startClockIfNeeded();
 
     if (appState.mode === 'ai' && appState.game.turn !== appState.playerSide) {
@@ -496,13 +461,15 @@
     if (isGameEffectivelyOver() || appState.mode !== 'ai' || appState.game.turn === appState.playerSide) return;
     appState.aiThinking = true;
     renderPlayerBars();
+    renderStatus();
 
-    const delay = appState.difficulty === 'easy' ? 300 : appState.difficulty === 'medium' ? 420 : 520;
+    const delay = appState.difficulty === 'easy' ? 320 : appState.difficulty === 'medium' ? 420 : 520;
     clearTimeout(appState.aiTimer);
     appState.aiTimer = setTimeout(() => {
       appState.aiThinking = false;
       if (isGameEffectivelyOver() || appState.game.turn === appState.playerSide || appState.screen !== 'game') {
         renderPlayerBars();
+        renderStatus();
         return;
       }
       const best = E.getBestMove(appState.game, appState.difficulty);
@@ -513,9 +480,7 @@
   function executeMove(move, remoteMeta = null) {
     const moverColor = appState.game.turn;
     const localElapsedMs = appState.turnStartedAt ? Math.max(0, Date.now() - appState.turnStartedAt) : 0;
-    const moveDurationMs = remoteMeta && typeof remoteMeta.moveTimeMs === 'number'
-      ? Math.max(0, remoteMeta.moveTimeMs)
-      : localElapsedMs;
+    const moveDurationMs = remoteMeta && typeof remoteMeta.moveTimeMs === 'number' ? Math.max(0, remoteMeta.moveTimeMs) : localElapsedMs;
 
     const record = E.makeMove(appState.game, move);
     if (!record) return;
@@ -543,7 +508,7 @@
     }
 
     playMoveSound(record);
-    renderAll();
+    renderAll(true);
 
     if (record.status.over) {
       stopClock();
@@ -557,9 +522,7 @@
   }
 
   function attemptMove(from, to) {
-    const matching = E.getLegalMovesFrom(appState.game, from.r, from.c).filter(
-      (m) => m.to.r === to.r && m.to.c === to.c
-    );
+    const matching = E.getLegalMovesFrom(appState.game, from.r, from.c).filter((m) => m.to.r === to.r && m.to.c === to.c);
     if (matching.length === 0) return false;
     if (matching.some((m) => m.promotion)) {
       openPromotionModal(from, to, appState.game.turn);
@@ -567,6 +530,37 @@
     }
     executeMove(matching[0]);
     return true;
+  }
+
+  function handleSquareClick(r, c) {
+    if (isGameEffectivelyOver() || appState.aiThinking || appState.pendingPromotion) return;
+    const clickedPiece = appState.game.board[r][c];
+
+    if (appState.selected) {
+      if (appState.selected.r === r && appState.selected.c === c) {
+        appState.selected = null;
+        appState.legalForSelected = [];
+        render3DBoard(false);
+        return;
+      }
+      if (attemptMove(appState.selected, { r, c })) return;
+
+      // Switch selection if clicking another friendly piece; otherwise show RED X alert!
+      if (!clickedPiece || !canHumanMoveColor(clickedPiece.color)) {
+        const selectedPiece = appState.game.board[appState.selected.r]?.[appState.selected.c];
+        flashInvalidSquare(r, c, selectedPiece?.type);
+        return;
+      }
+    }
+
+    if (clickedPiece && canHumanMoveColor(clickedPiece.color)) {
+      appState.selected = { r, c };
+      appState.legalForSelected = E.getLegalMovesFrom(appState.game, r, c);
+    } else {
+      appState.selected = null;
+      appState.legalForSelected = [];
+    }
+    render3DBoard(false);
   }
 
   function openPromotionModal(from, to, color) {
@@ -589,8 +583,7 @@
   function popTimingForUndo() {
     if (appState.moveTimesMs.length === 0) return;
     const ms = appState.moveTimesMs.pop();
-    const colorUndone = appState.game.turn;
-    appState.spentMs[colorUndone] = Math.max(0, (appState.spentMs[colorUndone] || 0) - ms);
+    appState.spentMs[appState.game.turn] = Math.max(0, (appState.spentMs[appState.game.turn] || 0) - ms);
   }
 
   function handleUndo() {
@@ -617,7 +610,7 @@
     appState.selected = null;
     appState.legalForSelected = [];
     appState.hintMove = null;
-    renderAll();
+    renderAll(true);
     startClockIfNeeded();
     if (appState.mode === 'ai' && appState.game.turn !== appState.playerSide) scheduleAiMove();
   }
@@ -629,17 +622,14 @@
     appState.hintMove = { from: hint.from, to: hint.to };
     appState.selected = null;
     appState.legalForSelected = [];
-    renderBoard();
+    render3DBoard(false);
     showToast(`Hint: ${E.coordToAlg(hint.from.r, hint.from.c)} → ${E.coordToAlg(hint.to.r, hint.to.c)}`);
   }
 
   function getTimingSummaryText() {
     const wTimes = [];
     const bTimes = [];
-    appState.moveTimesMs.forEach((ms, idx) => {
-      if (idx % 2 === 0) wTimes.push(ms);
-      else bTimes.push(ms);
-    });
+    appState.moveTimesMs.forEach((ms, idx) => (idx % 2 === 0 ? wTimes.push(ms) : bTimes.push(ms)));
     const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
     return `White ${formatClockUp(appState.spentMs.w)} (avg ${formatDurationShort(avg(wTimes))})  •  Black ${formatClockUp(appState.spentMs.b)} (avg ${formatDurationShort(avg(bTimes))})`;
   }
@@ -694,7 +684,6 @@
 
     renderStats();
     updateGameControlsUI();
-
     els.gameOverIcon.textContent = icon;
     els.gameOverTitle.textContent = title;
     els.gameOverSub.textContent = sub;
@@ -704,166 +693,16 @@
   }
 
   // ---------- Rendering ----------
-  function renderAll() {
-    renderBoard();
+  function renderAll(syncPieces = true) {
+    render3DBoard(syncPieces);
     renderPlayerBars();
     renderStatus();
-    renderEvalBar();
     renderHistory();
     renderStats();
     updateClocksUI();
     updateGameControlsUI();
     els.undoBtn.disabled = appState.game.history.length === 0;
     els.hintBtn.disabled = isGameEffectivelyOver() || appState.aiThinking;
-  }
-
-  function renderBoard() {
-    const board = appState.game.board;
-    const status = E.getGameStatus(appState.game);
-    const lastRecord = appState.game.history[appState.game.history.length - 1] || null;
-    const lastFrom = lastRecord ? lastRecord.move.from : null;
-    const lastTo = lastRecord ? lastRecord.move.to : null;
-    const legalTargetSet = new Set(appState.legalForSelected.map((m) => `${m.to.r},${m.to.c}`));
-
-    const rows = appState.flipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
-    const cols = appState.flipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
-    const frag = document.createDocumentFragment();
-
-    rows.forEach((r, visualRow) => {
-      cols.forEach((c, visualCol) => {
-        const sq = document.createElement('div');
-        sq.className = `square ${(r + c) % 2 === 0 ? 'light' : 'dark'}`;
-        sq.dataset.r = String(r);
-        sq.dataset.c = String(c);
-        sq.setAttribute('role', 'gridcell');
-
-        if ((lastFrom && lastFrom.r === r && lastFrom.c === c) || (lastTo && lastTo.r === r && lastTo.c === c)) {
-          sq.classList.add('last-move');
-        }
-        if (appState.selected && appState.selected.r === r && appState.selected.c === c) {
-          sq.classList.add('selected');
-        }
-        if (
-          appState.hintMove &&
-          ((appState.hintMove.from.r === r && appState.hintMove.from.c === c) ||
-            (appState.hintMove.to.r === r && appState.hintMove.to.c === c))
-        ) {
-          sq.classList.add('hint');
-        }
-
-        if (
-          appState.invalidSquare &&
-          appState.invalidSquare.r === r &&
-          appState.invalidSquare.c === c
-        ) {
-          sq.classList.add('invalid-move');
-        }
-
-        const piece = board[r][c];
-        if (piece && piece.type === 'k' && piece.color === appState.game.turn && status.inCheck) {
-          sq.classList.add('in-check');
-        }
-
-        if (visualCol === 0) {
-          const rankEl = document.createElement('span');
-          rankEl.className = 'coord rank';
-          rankEl.textContent = String(8 - r);
-          sq.appendChild(rankEl);
-        }
-        if (visualRow === 7) {
-          const fileEl = document.createElement('span');
-          fileEl.className = 'coord file';
-          fileEl.textContent = E.FILES[c];
-          sq.appendChild(fileEl);
-        }
-
-        if (legalTargetSet.has(`${r},${c}`)) {
-          const ind = document.createElement('div');
-          ind.className = piece ? 'capture-ring' : 'move-dot';
-          sq.appendChild(ind);
-        }
-
-        if (piece) {
-          const wrap = document.createElement('div');
-          wrap.className = 'piece-wrap';
-          wrap.innerHTML = PIECES[piece.color + piece.type];
-          const draggable = canHumanMoveColor(piece.color);
-          wrap.draggable = draggable;
-          if (draggable) {
-            wrap.addEventListener('dragstart', (ev) => {
-              appState.dragFrom = { r, c };
-              appState.selected = { r, c };
-              appState.legalForSelected = E.getLegalMovesFrom(appState.game, r, c);
-              ev.dataTransfer.setData('text/plain', `${r},${c}`);
-              ev.dataTransfer.effectAllowed = 'move';
-            });
-            wrap.addEventListener('dragend', () => {
-              appState.dragFrom = null;
-              document.querySelectorAll('.square.drag-over').forEach((el) => el.classList.remove('drag-over'));
-            });
-          }
-          sq.appendChild(wrap);
-        }
-
-        sq.addEventListener('click', () => handleSquareClick(r, c));
-        sq.addEventListener('dragover', (ev) => {
-          if (!appState.dragFrom) return;
-          ev.preventDefault();
-          sq.classList.add('drag-over');
-        });
-        sq.addEventListener('dragleave', () => sq.classList.remove('drag-over'));
-        sq.addEventListener('drop', (ev) => {
-          ev.preventDefault();
-          sq.classList.remove('drag-over');
-          if (!appState.dragFrom) return;
-          const from = appState.dragFrom;
-          appState.dragFrom = null;
-          if (from.r === r && from.c === c) return;
-          const moved = attemptMove(from, { r, c });
-          if (!moved) {
-            const p = appState.game.board[from.r]?.[from.c];
-            flashInvalidSquare(r, c, p?.type);
-          }
-        });
-
-        frag.appendChild(sq);
-      });
-    });
-
-    els.board.innerHTML = '';
-    els.board.appendChild(frag);
-  }
-
-  function handleSquareClick(r, c) {
-    if (isGameEffectivelyOver() || appState.aiThinking || appState.pendingPromotion) return;
-    const clickedPiece = appState.game.board[r][c];
-
-    if (appState.selected) {
-      if (appState.selected.r === r && appState.selected.c === c) {
-        appState.selected = null;
-        appState.legalForSelected = [];
-        renderBoard();
-        return;
-      }
-      if (attemptMove(appState.selected, { r, c })) return;
-
-      // If user clicked another friendly piece, switch selection smoothly.
-      // Otherwise (empty or enemy square that isn't legal), show RED X alert!
-      if (!clickedPiece || !canHumanMoveColor(clickedPiece.color)) {
-        const selectedPiece = appState.game.board[appState.selected.r]?.[appState.selected.c];
-        flashInvalidSquare(r, c, selectedPiece?.type);
-        return;
-      }
-    }
-
-    if (clickedPiece && canHumanMoveColor(clickedPiece.color)) {
-      appState.selected = { r, c };
-      appState.legalForSelected = E.getLegalMovesFrom(appState.game, r, c);
-    } else {
-      appState.selected = null;
-      appState.legalForSelected = [];
-    }
-    renderBoard();
   }
 
   function renderPlayerBars() {
@@ -940,14 +779,6 @@
     els.statusDot.className = `status-dot ${appState.game.turn === E.BLACK ? 'black' : ''}`;
   }
 
-  function renderEvalBar() {
-    const scoreCp = E.evaluateBoard(appState.game);
-    const clamped = Math.max(-900, Math.min(900, scoreCp));
-    els.evalFillWhite.style.height = `${(50 + (clamped / 900) * 44).toFixed(1)}%`;
-    const pawns = (scoreCp / 100).toFixed(1);
-    els.evalScore.textContent = scoreCp > 0 ? `+${pawns}` : pawns;
-  }
-
   function renderHistory() {
     const hist = appState.game.history;
     els.moveCountLabel.textContent = `${hist.length} ${hist.length === 1 ? 'ply' : 'plies'}`;
@@ -990,27 +821,22 @@
     els.homeStatLosses.textContent = l;
   }
 
-  // ---------- Online Friend Setup ----------
+  // ---------- Online Friend ----------
   function initOnlineClient() {
     if (appState.online || typeof window.RoyalChessOnline !== 'function') return;
     appState.online = new window.RoyalChessOnline({
       onStatus: (status, msg, myId) => {
         els.myFriendId.textContent = myId || '------';
         els.onlineStatusText.textContent = msg || status;
-        const dotClass =
-          status === 'connected' ? 'connected'
-            : status === 'ready' ? 'ready'
-              : status === 'error' ? 'error'
-                : 'waiting';
+        const dotClass = status === 'connected' ? 'connected' : status === 'ready' ? 'ready' : status === 'error' ? 'error' : 'waiting';
         els.onlineStatusDot.className = `online-dot ${dotClass}`;
-
         const requesting = status === 'requesting';
         els.sendRequestBtn.style.display = requesting ? 'none' : 'inline-flex';
         els.cancelRequestBtn.style.display = requesting ? 'inline-flex' : 'none';
       },
       onError: (msg) => showToast(msg),
       onIncomingChallenge: ({ fromId }) => {
-        els.challengeText.textContent = `Player ${fromId} wants to play live chess with you!`;
+        els.challengeText.textContent = `Player ${fromId} wants to play live 3D chess with you!`;
         els.challengeModal.classList.add('open');
         playTone(440, 0.14, 'triangle', 0.08, 0);
         playTone(554, 0.18, 'triangle', 0.08, 0.14);
@@ -1033,17 +859,14 @@
         if (!appState.onlineConnected) return;
         executeMove(
           { from: data.from, to: data.to, promotion: data.promotion || undefined },
-          {
-            moveTimeMs: data.moveTimeMs,
-            totalSpentMs: typeof data.totalSpentMs === 'number' ? data.totalSpentMs : undefined,
-          }
+          { moveTimeMs: data.moveTimeMs, totalSpentMs: typeof data.totalSpentMs === 'number' ? data.totalSpentMs : undefined }
         );
       },
       onRemoteResign: () => {
         if (isGameEffectivelyOver()) return;
         stopClock();
         appState.resignedWinner = appState.onlineColor;
-        renderAll();
+        renderAll(false);
         showGameOverModal('resign', appState.resignedWinner);
       },
       onRematchRequest: () => {
@@ -1065,7 +888,7 @@
         appState.onlineConnected = false;
         stopClock();
         updateGameControlsUI();
-        renderAll();
+        renderAll(false);
         showToast('Friend disconnected.');
         if (!appState.gameOverShown) showGameOverModal('disconnect', null);
       },
@@ -1082,18 +905,15 @@
     showToast(`Rematch! You play ${newColor === E.WHITE ? 'White' : 'Black'}`);
   }
 
-  // ---------- Event Binding ----------
+  // ---------- Events ----------
   function bindEvents() {
-    // Sound toggles
     els.homeSoundBtn.addEventListener('click', toggleSound);
     els.soundToggleBtn.addEventListener('click', toggleSound);
 
-    // Theme pills (synced on both pages)
     document.querySelectorAll('[data-theme-pick]').forEach((btn) => {
       btn.addEventListener('click', () => applyTheme(btn.dataset.themePick));
     });
 
-    // Home mode cards
     els.pickAiCard.addEventListener('click', () => selectLobbyMode('ai'));
     els.pickPvpCard.addEventListener('click', () => selectLobbyMode('pvp'));
     els.pickOnlineCard.addEventListener('click', () => selectLobbyMode('online'));
@@ -1102,7 +922,6 @@
       btn.addEventListener('click', () => selectLobbyMode(null));
     });
 
-    // Computer level & side pickers
     document.querySelectorAll('[data-level]').forEach((btn) => {
       btn.addEventListener('click', () => {
         appState.lobbyAiLevel = btn.dataset.level;
@@ -1132,24 +951,15 @@
       startNewGame();
     });
 
-    // Online controls on Home
     els.copyIdBtn.addEventListener('click', async () => {
       const id = appState.online?.myId;
       if (!id) return;
-      try {
-        await navigator.clipboard.writeText(id);
-        showToast(`Copied ID: ${id}`);
-      } catch {
-        showToast(`Your ID: ${id}`);
-      }
+      try { await navigator.clipboard.writeText(id); showToast(`Copied ID: ${id}`); } catch { showToast(`Your ID: ${id}`); }
     });
 
     els.refreshIdBtn.addEventListener('click', () => {
       if (!appState.online) return;
-      if (appState.onlineConnected) {
-        showToast('Finish or leave your current match first.');
-        return;
-      }
+      if (appState.onlineConnected) { showToast('Finish or leave your current match first.'); return; }
       appState.online.connect(true);
     });
 
@@ -1159,32 +969,21 @@
 
     els.sendChallengeForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (!appState.online) return;
-      appState.online.sendRequest(els.friendIdInput.value.trim(), 0);
+      appState.online?.sendRequest(els.friendIdInput.value.trim(), 0);
     });
 
-    els.cancelRequestBtn.addEventListener('click', () => {
-      appState.online?.cancelOutgoingRequest();
-    });
-
-    els.acceptChallengeBtn.addEventListener('click', () => {
-      appState.online?.acceptIncomingChallenge();
-    });
-
+    els.cancelRequestBtn.addEventListener('click', () => appState.online?.cancelOutgoingRequest());
+    els.acceptChallengeBtn.addEventListener('click', () => appState.online?.acceptIncomingChallenge());
     els.declineChallengeBtn.addEventListener('click', () => {
       els.challengeModal.classList.remove('open');
       appState.online?.declineIncomingChallenge();
     });
 
-    // Game Room actions
     els.backHomeBtn.addEventListener('click', showHome);
     els.gameOverHomeBtn.addEventListener('click', showHome);
 
     els.newGameBtn.addEventListener('click', () => {
-      if (appState.mode === 'online') {
-        showHome();
-        return;
-      }
+      if (appState.mode === 'online') { showHome(); return; }
       startNewGame();
     });
 
@@ -1192,47 +991,15 @@
     els.hintBtn.addEventListener('click', handleHint);
     els.flipBtn.addEventListener('click', () => {
       appState.flipped = !appState.flipped;
-      renderAll();
+      renderAll(false);
     });
-
-    if (els.toggle3dBtn) {
-      els.toggle3dBtn.addEventListener('click', () => {
-        apply3dMode(!appState.is3d);
-        showToast(appState.is3d ? '3D Board ON' : '2D Board ON');
-      });
-    }
-
-    // Bulletproof zoom lock: stop pinch-zoom, trackpad zoom, and rapid double-tap zoom during play
-    document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
-    document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
-    document.addEventListener('touchmove', (e) => {
-      if (e.touches && e.touches.length > 1) e.preventDefault();
-    }, { passive: false });
-    document.addEventListener('wheel', (e) => {
-      if (e.ctrlKey) e.preventDefault();
-    }, { passive: false });
-
-    let lastTouchEnd = 0;
-    document.addEventListener('touchend', (e) => {
-      if (appState.screen !== 'game') return;
-      const now = Date.now();
-      if (now - lastTouchEnd <= 300) {
-        e.preventDefault();
-        // Trigger clean tap click on board if double-tapping a square
-        const target = e.target.closest?.('.square');
-        if (target) {
-          handleSquareClick(Number(target.dataset.r), Number(target.dataset.c));
-        }
-      }
-      lastTouchEnd = now;
-    }, { passive: false });
 
     els.resignBtn.addEventListener('click', () => {
       if (appState.mode !== 'online' || !appState.onlineConnected || isGameEffectivelyOver()) return;
       stopClock();
       appState.online?.sendResign();
       appState.resignedWinner = appState.onlineColor === E.WHITE ? E.BLACK : E.WHITE;
-      renderAll();
+      renderAll(false);
       showGameOverModal('resign', appState.resignedWinner);
     });
 
@@ -1250,18 +1017,9 @@
       startNewGame();
     });
 
-    els.closeGameOverBtn.addEventListener('click', () => {
-      els.gameOverModal.classList.remove('open');
-    });
-
-    els.openMovesBtn.addEventListener('click', () => {
-      els.movesModal.classList.add('open');
-    });
-
-    els.closeMovesModalBtn.addEventListener('click', () => {
-      els.movesModal.classList.remove('open');
-    });
-
+    els.closeGameOverBtn.addEventListener('click', () => els.gameOverModal.classList.remove('open'));
+    els.openMovesBtn.addEventListener('click', () => els.movesModal.classList.add('open'));
+    els.closeMovesModalBtn.addEventListener('click', () => els.movesModal.classList.remove('open'));
     els.movesModal.addEventListener('click', (e) => {
       if (e.target === els.movesModal) els.movesModal.classList.remove('open');
     });
@@ -1272,21 +1030,38 @@
         appState.legalForSelected = [];
         els.gameOverModal.classList.remove('open');
         els.movesModal.classList.remove('open');
-        if (appState.screen === 'game') renderBoard();
+        if (appState.screen === 'game') render3DBoard(false);
       } else if (appState.screen === 'game' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         handleUndo();
       }
     });
+
+    // Lock zoom STRICTLY on the Game screen — Home page scrolls 100% freely!
+    document.addEventListener('gesturestart', (e) => {
+      if (appState.screen === 'game') e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('touchmove', (e) => {
+      if (appState.screen === 'game' && e.touches && e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('wheel', (e) => {
+      if (appState.screen === 'game' && e.ctrlKey) e.preventDefault();
+    }, { passive: false });
+
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', (e) => {
+      if (appState.screen !== 'game') return;
+      const now = Date.now();
+      if (now - lastTouchEnd <= 300) e.preventDefault();
+      lastTouchEnd = now;
+    }, { passive: false });
   }
 
-  // ---------- Boot ----------
   function init() {
     document.querySelectorAll('.sound-icon-mirror').forEach((el) => {
       el.textContent = appState.soundOn ? '🔊' : '🔇';
     });
     applyTheme(appState.theme);
-    apply3dMode(appState.is3d);
     renderStats();
     bindEvents();
   }
