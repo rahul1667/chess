@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>RoyalChess — Classic Club Chess</title>
   <meta name="description" content="Play full-rule chess vs AI (Easy, Medium, Hard), 2 Players locally, or online with friends using a 6-digit ID — with live turn-based timers and luxury club boards." />
   <meta name="theme-color" content="#14110E" />
@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=1.0.5" />
 </head>
 <body class="theme-wood screen-home">
   <!-- ================= PAGE 1: HOME LOBBY ================= -->
@@ -393,10 +393,10 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="engine.js"></script>
-  <script src="pieces.js"></script>
-  <script src="online.js"></script>
-  <script src="app.js"></script>
+  <script src="engine.js?v=1.0.5"></script>
+  <script src="pieces.js?v=1.0.5"></script>
+  <script src="online.js?v=1.0.5"></script>
+  <script src="app.js?v=1.0.5"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
       window.addEventListener('load', () => {

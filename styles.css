@@ -63,7 +63,11 @@ html,
 body {
   margin: 0;
   padding: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   min-height: 100vh;
+  min-height: 100dvh;
   background: radial-gradient(circle at 25% 0%, var(--bg-radial), var(--bg) 60%);
   color: var(--text);
   font-family: var(--font-body);
@@ -1060,23 +1064,25 @@ body.screen-game .page-game {
   background: rgba(221, 167, 77, 0.12);
 }
 
-/* Eval Bar + Board Stage */
+/* Eval Bar + Board Stage (tightly hugs the 1:1 square board) */
 .board-stage {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   width: 100%;
-  display: flex;
-  align-items: center;
+  max-width: min(100%, calc(100dvh - 208px));
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: stretch;
   justify-content: center;
   gap: 8px;
 }
 
 .eval-bar {
   position: relative;
-  width: 22px;
-  height: 100%;
-  max-height: min(calc(100dvh - 236px), 620px);
-  border-radius: 8px;
+  width: 18px;
+  height: auto;
+  align-self: stretch;
+  border-radius: 7px;
   overflow: hidden;
   background: #231F1B;
   border: 1px solid var(--border);
@@ -1095,13 +1101,13 @@ body.screen-game .page-game {
 .eval-score {
   position: absolute;
   left: 50%;
-  bottom: 6px;
+  bottom: 5px;
   transform: translateX(-50%);
   font-family: var(--font-mono);
-  font-size: 0.56rem;
+  font-size: 0.5rem;
   font-weight: 700;
   color: #1F1913;
-  background: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.85);
   padding: 1px 2px;
   border-radius: 3px;
   pointer-events: none;
@@ -1109,10 +1115,11 @@ body.screen-game .page-game {
 }
 
 .board-frame {
-  height: 100%;
-  max-height: min(calc(100dvh - 236px), 620px);
-  max-width: min(calc(100% - 30px), calc(100dvh - 236px));
+  width: 100%;
   aspect-ratio: 1 / 1;
+  max-height: min(calc(100dvh - 236px), 620px);
+  max-width: min(100%, calc(100dvh - 236px));
+  justify-self: center;
   padding: 6px;
   border-radius: var(--radius-lg);
   background: linear-gradient(145deg, #3D3329, #241D17);
@@ -1194,8 +1201,8 @@ body.screen-game .page-game {
   width: 100%;
   height: 100%;
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(8, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
   border-radius: 9px;
   overflow: hidden;
   user-select: none;
@@ -1204,6 +1211,11 @@ body.screen-game .page-game {
 
 .square {
   position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1544,7 +1556,7 @@ body.screen-game .page-game {
 
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-/* ---------- Responsive ---------- */
+/* ---------- Responsive (Tablet & Mobile: 320px, 375px, 390px, 430px) ---------- */
 @media (max-width: 900px) {
   .mode-grid,
   .level-grid,
@@ -1555,30 +1567,132 @@ body.screen-game .page-game {
   body.screen-game,
   body.screen-game .page-game {
     height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
     overflow-y: auto;
   }
 
-  .layout {
-    grid-template-columns: 1fr;
-    padding: 12px 12px 26px;
-    gap: 14px;
+  .topbar-inner {
+    padding: 8px 10px;
+    gap: 8px;
+    flex-wrap: nowrap;
   }
 
-  .board-column,
-  .side-panel {
-    height: auto;
-    overflow: visible;
-  }
-
-  .player-bar,
-  .bottom-toolbar { max-width: 100%; }
-  .bottom-toolbar { flex-wrap: wrap; gap: 6px; }
+  .brand-compact { display: none; }
   .match-pill { display: none; }
-  .board-stage { flex: none; height: auto; }
-  .eval-bar { width: 18px; height: auto; align-self: stretch; max-height: none; }
-  .board-frame { flex: 1; width: 100%; height: auto; max-height: none; max-width: none; padding: 5px; }
-  .history-card { flex: none; }
-  .moves-list { max-height: 210px; }
+
+  .topbar-right {
+    flex: 1;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .status-badge {
+    font-size: 0.78rem;
+    padding: 6px 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .layout,
+  .layout.single-col {
+    flex: 1;
+    width: 100%;
+    max-width: 100%;
+    padding: 8px 8px 16px;
+    justify-content: center;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  .board-column {
+    width: 100%;
+    max-width: 560px;
+    height: auto;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .player-bar {
+    width: 100%;
+    max-width: 100%;
+    padding: 8px 11px;
+    gap: 8px;
+  }
+
+  .player-avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 1.15rem;
+  }
+
+  .player-name {
+    font-size: 0.88rem;
+  }
+
+  .clock {
+    font-size: 1.02rem;
+    min-width: 68px;
+    padding: 5px 10px;
+  }
+
+  /* Maximize mobile chessboard width (~full screen width, crisp 1:1 square) */
+  .board-stage {
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  .eval-bar {
+    display: none;
+  }
+
+  .board-frame {
+    width: 100%;
+    max-width: min(100%, 560px);
+    max-height: none;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    padding: 4px;
+    border-radius: 14px;
+  }
+
+  .chessboard {
+    width: 100%;
+    height: 100%;
+    border-radius: 10px;
+  }
+
+  .piece-wrap {
+    width: 90%;
+    height: 90%;
+  }
+
+  .coord {
+    font-size: 0.54rem;
+  }
+
+  .bottom-toolbar {
+    width: 100%;
+    max-width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .toolbar-btn {
+    padding: 10px 6px;
+    font-size: 0.8rem;
+    min-height: 40px;
+    justify-content: center;
+  }
 }
 
 @media (max-width: 540px) {
@@ -1588,10 +1702,79 @@ body.screen-game .page-game {
     padding-right: 14px;
   }
 
-  .brand-compact { display: none; }
-  .status-badge { font-size: 0.74rem; padding: 5px 10px; }
-  .clock { font-size: 1rem; min-width: 68px; padding: 5px 10px; }
-  .coord { font-size: 0.54rem; }
+  .topbar-inner {
+    padding: 7px 8px;
+    gap: 6px;
+  }
+
+  .back-home-btn {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+
+  .theme-pills.small {
+    padding: 3px 5px;
+    gap: 4px;
+  }
+
+  .theme-pills.small .theme-dot {
+    width: 14px;
+    height: 14px;
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 0.9rem;
+  }
+
+  .status-badge {
+    font-size: 0.74rem;
+    padding: 5px 9px;
+  }
+
   .friend-input-row { flex-direction: column; }
   .home-stats { gap: 14px; padding: 8px 16px; }
+}
+
+@media (max-width: 360px) {
+  .layout,
+  .layout.single-col {
+    padding: 6px 4px 14px;
+  }
+
+  .board-frame {
+    padding: 3px;
+    border-radius: 10px;
+  }
+
+  .player-bar {
+    padding: 7px 9px;
+  }
+
+  .player-avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 1rem;
+  }
+
+  .player-name {
+    font-size: 0.8rem;
+  }
+
+  .clock {
+    font-size: 0.92rem;
+    min-width: 60px;
+    padding: 4px 8px;
+  }
+
+  .toolbar-btn {
+    font-size: 0.74rem;
+    padding: 9px 4px;
+    gap: 4px;
+  }
+
+  .theme-pills.small {
+    display: none;
+  }
 }
