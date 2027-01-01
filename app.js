@@ -309,11 +309,15 @@
     appState.screen = 'game';
     document.body.classList.remove('screen-home');
     document.body.classList.add('screen-game');
-    // Initialize WebGL after page becomes visible so canvas gets real pixel dimensions
-    requestAnimationFrame(() => {
-      ensureBoard3D();
-      renderAll(true);
-    });
+    ensureBoard3D();
+    renderAll(true);
+    setTimeout(() => {
+      board3d?.handleResize();
+      render3DBoard(false);
+    }, 60);
+    setTimeout(() => {
+      board3d?.handleResize();
+    }, 260);
   }
 
   function selectLobbyMode(mode) {
@@ -1037,24 +1041,23 @@
       }
     });
 
-    // Lock zoom STRICTLY on the Game screen — Home page scrolls 100% freely!
-    document.addEventListener('gesturestart', (e) => {
-      if (appState.screen === 'game') e.preventDefault();
-    }, { passive: false });
-    document.addEventListener('touchmove', (e) => {
-      if (appState.screen === 'game' && e.touches && e.touches.length > 1) e.preventDefault();
-    }, { passive: false });
-    document.addEventListener('wheel', (e) => {
-      if (appState.screen === 'game' && e.ctrlKey) e.preventDefault();
-    }, { passive: false });
-
-    let lastTouchEnd = 0;
-    document.addEventListener('touchend', (e) => {
-      if (appState.screen !== 'game') return;
-      const now = Date.now();
-      if (now - lastTouchEnd <= 300) e.preventDefault();
-      lastTouchEnd = now;
-    }, { passive: false });
+    // Lock zoom ONLY on the 3D board container itself — NEVER block Home page scrolling!
+    const boardEl = els.board3dContainer;
+    if (boardEl) {
+      boardEl.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+      boardEl.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length > 1) e.preventDefault();
+      }, { passive: false });
+      boardEl.addEventListener('wheel', (e) => {
+        if (e.ctrlKey) e.preventDefault();
+      }, { passive: false });
+      let lastBoardTap = 0;
+      boardEl.addEventListener('touchend', (e) => {
+        const now = Date.now();
+        if (now - lastBoardTap <= 280) e.preventDefault();
+        lastBoardTap = now;
+      }, { passive: false });
+    }
   }
 
   function init() {

@@ -68,7 +68,8 @@
     ctx.globalAlpha = 1;
 
     const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
+    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+    else if ('sRGBEncoding' in THREE) tex.encoding = THREE.sRGBEncoding;
     tex.anisotropy = 4;
     return tex;
   }
@@ -80,11 +81,22 @@
     canvas.height = size;
     const ctx = canvas.getContext('2d');
 
-    ctx.fillStyle = 'rgba(220, 38, 38, 0.88)';
+    // Classic rounded-rect path (compatible with 100% of Android WebViews & Safari)
+    const x = 14, y = 14, w = size - 28, h = size - 28, r = 34;
     ctx.beginPath();
-    ctx.roundRect(14, 14, size - 28, size - 28, 34);
-    ctx.fill();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
 
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.88)';
+    ctx.fill();
     ctx.strokeStyle = '#FFE4E4';
     ctx.lineWidth = 14;
     ctx.stroke();
@@ -100,7 +112,8 @@
     ctx.stroke();
 
     const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
+    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+    else if ('sRGBEncoding' in THREE) tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
 
@@ -252,20 +265,26 @@
         return;
       }
 
-      const w = Math.max(200, this.container.clientWidth || 360);
-      const h = Math.max(200, this.container.clientHeight || 360);
+      const w = Math.max(240, this.container.clientWidth || 360);
+      const h = Math.max(240, this.container.clientHeight || 360);
 
-      this.scene = new THREE.Scene();
-      this.scene.background = new THREE.Color(THEMES[this.theme].bg);
+      try {
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(THEMES[this.theme].bg);
 
-      this.camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 100);
-      this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      this.renderer.setSize(w, h);
-      this.renderer.shadowMap.enabled = true;
-      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.12;
+        this.camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 100);
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.setSize(w, h);
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.15;
+      } catch (err) {
+        console.error('3D init error:', err);
+        this.container.innerHTML = `<div style="display:grid;place-items:center;height:100%;color:#CFC6B8;padding:24px;text-align:center;font-size:0.9rem;">WebGL 3D error: ${String(err && err.message ? err.message : err)}</div>`;
+        return;
+      }
 
       this.container.innerHTML = '';
       this.container.appendChild(this.renderer.domElement);
@@ -274,15 +293,15 @@
       this.renderer.domElement.style.height = '100%';
       this.renderer.domElement.style.touchAction = 'none';
 
-      // 3-Point Warm Studio Lighting
-      const hemi = new THREE.HemisphereLight(0xFFF6E8, 0x2B211A, 0.78);
+      // Brighter, clearer PBR studio lighting so EVERY Ivory & Ebony 3D piece pops crisply!
+      const hemi = new THREE.HemisphereLight(0xFFF8EE, 0x3D3026, 0.95);
       this.scene.add(hemi);
 
-      const keyLight = new THREE.DirectionalLight(0xFFF0D4, 1.85);
+      const keyLight = new THREE.DirectionalLight(0xFFF4DC, 1.55);
       keyLight.position.set(7.5, 13.5, 8.5);
       keyLight.castShadow = true;
-      keyLight.shadow.mapSize.width = 2048;
-      keyLight.shadow.mapSize.height = 2048;
+      keyLight.shadow.mapSize.width = 1024;
+      keyLight.shadow.mapSize.height = 1024;
       keyLight.shadow.camera.near = 2;
       keyLight.shadow.camera.far = 36;
       const d = 6.2;
@@ -291,27 +310,27 @@
       keyLight.shadow.camera.top = d;
       keyLight.shadow.camera.bottom = -d;
       keyLight.shadow.bias = -0.0005;
-      keyLight.shadow.radius = 2.6;
+      keyLight.shadow.radius = 2.4;
       this.scene.add(keyLight);
 
-      const rimLight = new THREE.DirectionalLight(0xD8E8FF, 0.75);
-      rimLight.position.set(-7, 7, -9);
+      const rimLight = new THREE.DirectionalLight(0xDDEEFF, 0.9);
+      rimLight.position.set(-7, 8, -9);
       this.scene.add(rimLight);
 
-      const frontFill = new THREE.DirectionalLight(0xFFEBD2, 0.42);
-      frontFill.position.set(-4, 5, 10);
+      const frontFill = new THREE.DirectionalLight(0xFFF0DC, 0.65);
+      frontFill.position.set(-4, 6, 10);
       this.scene.add(frontFill);
 
-      // Materials
+      // High-contrast 3D Staunton Materials
       this.whiteMat = new THREE.MeshStandardMaterial({
-        color: 0xF7EFDC,
-        roughness: 0.24,
-        metalness: 0.08,
+        color: 0xFAF2DF,
+        roughness: 0.28,
+        metalness: 0.06,
       });
       this.blackMat = new THREE.MeshStandardMaterial({
-        color: 0x3A2E27,
-        roughness: 0.22,
-        metalness: 0.18,
+        color: 0x4A3B32,
+        roughness: 0.25,
+        metalness: 0.16,
       });
       this.crossTex = makeCrossTexture();
 
