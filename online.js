@@ -24,6 +24,165 @@
       this.heartbeatTimer = null;
       this.lastSeenAt = 0;
       this.iceDisconnectTimer = null;
+
+      // WebRTC Video/Audio Call state
+      this.mediaCall = null;
+      this.localStream = null;
+      this.remoteStream = null;
+      this.callActive = false;
+      this.incomingCallObj = null;
+      this.micEnabled = true;
+      this.camEnabled = true;
+    }
+
+    async requestLocalMedia() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Camera/Mic not supported in this browser (HTTPS required).');
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+        });
+        this.micEnabled = true;
+        this.camEnabled = true;
+        return stream;
+      } catch {
+        // Fallback to audio-only if camera permission denied or unavailable
+        const audioOnly = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: false,
+        });
+        this.micEnabled = true;
+        this.camEnabled = false;
+        return audioOnly;
+      }
+    }
+
+    attachCallHandlers(call) {
+      this.mediaCall = call;
+      call.on('stream', (remoteStream) => {
+        this.remoteStream = remoteStream;
+        this.callActive = true;
+        this.cb.onRemoteStream?.(remoteStream);
+      });
+      call.on('close', () => {
+        if (this.mediaCall === call) {
+          this.endCall(false);
+        }
+      });
+      call.on('error', () => {
+        if (this.mediaCall === call) {
+          this.endCall(false);
+          this.cb.onError?.('Video call connection failed.');
+        }
+      });
+    }
+
+    async startCall() {
+      if (!this.peer || this.peer.destroyed || !this.remoteId || this.status !== 'connected') {
+        this.cb.onError?.('Start an online friend match first to call.');
+        return false;
+      }
+      if (this.callActive || this.mediaCall) return true;
+
+      try {
+        this.localStream = await this.requestLocalMedia();
+      } catch {
+        this.cb.onError?.('Microphone/Camera permission denied.');
+        return false;
+      }
+
+      this.cb.onLocalStream?.(this.localStream, this.camEnabled, this.micEnabled);
+      this.callActive = true;
+      // Send lightweight invite signal; opponent will answer when they tap Accept
+      this.sendRaw({ type: 'CALL_INVITE', fromId: this.myId });
+      this.cb.onCallState?.('calling');
+      return true;
+    }
+
+    async acceptIncomingCall() {
+      if (!this.remoteId) return false;
+      try {
+        this.localStream = await this.requestLocalMedia();
+      } catch {
+        this.declineIncomingCall();
+        this.cb.onError?.('Microphone/Camera permission denied.');
+        return false;
+      }
+
+      this.cb.onLocalStream?.(this.localStream, this.camEnabled, this.micEnabled);
+      this.callActive = true;
+
+      // If caller's PeerJS media call already arrived, answer it; otherwise initiate media call back
+      if (this.incomingCallObj) {
+        const call = this.incomingCallObj;
+        this.incomingCallObj = null;
+        this.attachCallHandlers(call);
+        call.answer(this.localStream);
+      } else {
+        this.sendRaw({ type: 'CALL_READY', fromId: this.myId, camOn: this.camEnabled });
+      }
+      this.cb.onCallState?.('active');
+      return true;
+    }
+
+    declineIncomingCall() {
+      this.incomingCallObj = null;
+      this.sendRaw({ type: 'CALL_DECLINE', fromId: this.myId });
+      this.cb.onCallState?.('idle');
+    }
+
+    toggleMic() {
+      if (!this.localStream) return this.micEnabled;
+      this.micEnabled = !this.micEnabled;
+      this.localStream.getAudioTracks().forEach((t) => {
+        t.enabled = this.micEnabled;
+      });
+      this.sendRaw({ type: 'CALL_MEDIA_STATE', micOn: this.micEnabled, camOn: this.camEnabled });
+      return this.micEnabled;
+    }
+
+    toggleCam() {
+      if (!this.localStream) return this.camEnabled;
+      const tracks = this.localStream.getVideoTracks();
+      if (tracks.length === 0) {
+        this.cb.onError?.('No camera available (audio-only call).');
+        return false;
+      }
+      this.camEnabled = !this.camEnabled;
+      tracks.forEach((t) => {
+        t.enabled = this.camEnabled;
+      });
+      this.sendRaw({ type: 'CALL_MEDIA_STATE', micOn: this.micEnabled, camOn: this.camEnabled });
+      return this.camEnabled;
+    }
+
+    endCall(notifyPeer = true) {
+      if (notifyPeer && this.conn && this.conn.open) {
+        this.sendRaw({ type: 'CALL_END' });
+      }
+      if (this.mediaCall) {
+        const c = this.mediaCall;
+        this.mediaCall = null;
+        try { c.close(); } catch {}
+      }
+      if (this.incomingCallObj) {
+        const ic = this.incomingCallObj;
+        this.incomingCallObj = null;
+        try { ic.close(); } catch {}
+      }
+      if (this.localStream) {
+        this.localStream.getTracks().forEach((t) => {
+          try { t.stop(); } catch {}
+        });
+        this.localStream = null;
+      }
+      this.remoteStream = null;
+      this.callActive = false;
+      this.micEnabled = true;
+      this.camEnabled = true;
+      this.cb.onCallEnded?.();
     }
 
     startHeartbeat() {
@@ -144,6 +303,16 @@
 
       this.peer.on('connection', (incomingConn) => {
         this.handleIncomingConnection(incomingConn);
+      });
+
+      this.peer.on('call', (incomingCall) => {
+        if (!this.localStream) {
+          this.incomingCallObj = incomingCall;
+          return;
+        }
+        this.attachCallHandlers(incomingCall);
+        incomingCall.answer(this.localStream);
+        this.cb.onCallState?.('active');
       });
 
       this.peer.on('error', (err) => {
@@ -367,6 +536,30 @@
         case 'EMOJI':
           if (data.emoji) this.cb.onRemoteEmoji?.(String(data.emoji).slice(0, 8), data.fromId || this.remoteId);
           break;
+        case 'CALL_INVITE':
+          this.cb.onIncomingCall?.({ fromId: data.fromId || this.remoteId });
+          break;
+        case 'CALL_READY':
+          // Friend accepted! Dial them with our live WebRTC media stream
+          if (this.peer && !this.peer.destroyed && this.remoteId && this.localStream) {
+            const call = this.peer.call(PEER_PREFIX + this.remoteId, this.localStream);
+            if (call) {
+              this.attachCallHandlers(call);
+              this.cb.onCallState?.('active');
+            }
+            this.sendRaw({ type: 'CALL_MEDIA_STATE', micOn: this.micEnabled, camOn: this.camEnabled });
+          }
+          break;
+        case 'CALL_DECLINE':
+          this.endCall(false);
+          this.cb.onError?.('Friend declined the video call.');
+          break;
+        case 'CALL_END':
+          this.endCall(false);
+          break;
+        case 'CALL_MEDIA_STATE':
+          this.cb.onRemoteMediaState?.({ micOn: data.micOn !== false, camOn: data.camOn !== false });
+          break;
         case 'LEAVE':
           this.stopHeartbeat();
           this.closeActiveMatch(true);
@@ -429,6 +622,7 @@
     }
 
     closeActiveMatch(notifyDisconnect = false) {
+      this.endCall(false);
       this.stopHeartbeat();
       if (this.conn) {
         const old = this.conn;

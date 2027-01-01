@@ -2270,3 +2270,152 @@ body.screen-game .page-game {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
+
+/* Live Optional Video Call PIPs (right beside each player's bar & timer — zero board clutter!) */
+.call-start-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(84, 184, 120, 0.5);
+  background: rgba(84, 184, 120, 0.16);
+  color: #84E4A6;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.call-start-btn:hover {
+  background: rgba(84, 184, 120, 0.28);
+  transform: translateY(-1px);
+}
+
+.player-right-cluster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.video-pip {
+  position: relative;
+  width: 108px;
+  height: 76px;
+  border-radius: 11px;
+  overflow: hidden;
+  background: #0F0D0B;
+  border: 1.5px solid rgba(84, 184, 120, 0.55);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
+}
+
+.video-pip video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.video-pip.self video {
+  transform: scaleX(-1);
+}
+
+.video-off-badge {
+  position: absolute;
+  inset: 0;
+  background: rgba(20, 17, 14, 0.92);
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.video-mic-flag {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgba(217, 83, 79, 0.92);
+  border-radius: 999px;
+  padding: 1px 5px;
+  font-size: 0.65rem;
+}
+
+.call-controls-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 11px;
+  background: rgba(28, 23, 19, 0.95);
+  border: 1px solid rgba(84, 184, 120, 0.35);
+  flex-shrink: 0;
+}
+
+.call-live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #84E4A6;
+}
+
+.call-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 8px rgba(84, 184, 120, 0.9);
+}
+
+.call-control-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.call-ctrl-btn {
+  width: 36px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  font-size: 0.95rem;
+  display: grid;
+  place-items: center;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.call-ctrl-btn.muted {
+  background: rgba(217, 83, 79, 0.22);
+  border-color: rgba(217, 83, 79, 0.6);
+}
+
+.call-ctrl-btn.end {
+  background: rgba(217, 83, 79, 0.26);
+  border-color: var(--danger);
+}
+
+@media (max-width: 900px) {
+  .video-pip {
+    width: 76px;
+    height: 54px;
+    border-radius: 9px;
+  }
+
+  .call-btn-text {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .video-pip {
+    width: 64px;
+    height: 46px;
+  }
+}

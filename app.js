@@ -120,6 +120,23 @@
     bottomMaterial: document.getElementById('bottomMaterial'),
     topClock: document.getElementById('topClock'),
     bottomClock: document.getElementById('bottomClock'),
+    startCallBtn: document.getElementById('startCallBtn'),
+    topVideoBox: document.getElementById('topVideoBox'),
+    bottomVideoBox: document.getElementById('bottomVideoBox'),
+    remoteVideo: document.getElementById('remoteVideo'),
+    localVideo: document.getElementById('localVideo'),
+    remoteCamOff: document.getElementById('remoteCamOff'),
+    remoteMicOff: document.getElementById('remoteMicOff'),
+    localCamOff: document.getElementById('localCamOff'),
+    callControlsStrip: document.getElementById('callControlsStrip'),
+    callStatusLabel: document.getElementById('callStatusLabel'),
+    toggleMicBtn: document.getElementById('toggleMicBtn'),
+    toggleCamBtn: document.getElementById('toggleCamBtn'),
+    endCallBtn: document.getElementById('endCallBtn'),
+    callInviteModal: document.getElementById('callInviteModal'),
+    callInviteText: document.getElementById('callInviteText'),
+    acceptCallBtn: document.getElementById('acceptCallBtn'),
+    declineCallBtn: document.getElementById('declineCallBtn'),
     matchModeLabel: document.getElementById('matchModeLabel'),
     openOptionsBtn: document.getElementById('openOptionsBtn'),
     optionsModal: document.getElementById('optionsModal'),
@@ -494,6 +511,8 @@
     els.promoModal.classList.remove('open');
     els.movesModal.classList.remove('open');
     els.disconnectModal?.classList.remove('open');
+    appState.online?.endCall(false);
+    resetCallUI();
     document.body.classList.remove('screen-game');
     document.body.classList.add('screen-home');
     renderLevelGrid();
@@ -656,8 +675,26 @@
     els.startAiGameBtn.textContent = `Start Level ${appState.lobbyAiLevel} Match →`;
   }
 
+  function resetCallUI() {
+    els.topVideoBox.hidden = true;
+    els.bottomVideoBox.hidden = true;
+    els.callControlsStrip.hidden = true;
+    els.callInviteModal?.classList.remove('open');
+    els.remoteVideo.srcObject = null;
+    els.localVideo.srcObject = null;
+    els.remoteCamOff.hidden = true;
+    els.remoteMicOff.hidden = true;
+    els.localCamOff.hidden = true;
+    els.toggleMicBtn.classList.remove('muted');
+    els.toggleMicBtn.textContent = '🎤';
+    els.toggleCamBtn.classList.remove('muted');
+    els.toggleCamBtn.textContent = '📷';
+  }
+
   function continueOnlineMatchWithComputer() {
     els.disconnectModal?.classList.remove('open');
+    appState.online?.endCall(false);
+    resetCallUI();
     const fallbackLevel = Math.min(appState.unlockedLevel, 3);
     appState.mode = 'ai';
     appState.onlineConnected = false;
@@ -680,6 +717,9 @@
     els.undoBtn.style.display = isOnline ? 'none' : 'inline-flex';
     els.hintBtn.style.display = isOnline ? 'none' : 'inline-flex';
     els.resignBtn.style.display = isOnline && appState.onlineConnected && !isGameEffectivelyOver() ? 'inline-flex' : 'none';
+    if (els.startCallBtn) {
+      els.startCallBtn.style.display = isOnline && appState.onlineConnected && !appState.online?.callActive ? 'inline-flex' : 'none';
+    }
     els.newGameBtn.textContent = isOnline ? '← Leave Match' : '↻ New Match';
 
     if (appState.mode === 'ai') els.matchModeLabel.textContent = `vs Computer • ${getDiffLabel(appState.difficulty)}`;
@@ -1182,6 +1222,51 @@
         playEmojiSound(emoji);
         if (fromId) showToast(`Friend ${fromId}: ${emoji}`);
       },
+      onIncomingCall: ({ fromId }) => {
+        if (els.callInviteText) {
+          els.callInviteText.textContent = `Friend ${fromId || ''} wants to start a live video & voice call while playing.`;
+        }
+        els.callInviteModal?.classList.add('open');
+        playTone(620, 0.16, 'sine', 0.08, 0);
+        playTone(830, 0.2, 'sine', 0.08, 0.18);
+      },
+      onLocalStream: (stream, camOn, micOn) => {
+        els.localVideo.srcObject = stream;
+        els.bottomVideoBox.hidden = false;
+        els.callControlsStrip.hidden = false;
+        els.localCamOff.hidden = camOn;
+        els.toggleMicBtn.classList.toggle('muted', !micOn);
+        els.toggleMicBtn.textContent = micOn ? '🎤' : '🔇';
+        els.toggleCamBtn.classList.toggle('muted', !camOn);
+        els.toggleCamBtn.textContent = camOn ? '📷' : '🚫';
+        updateGameControlsUI();
+        setTimeout(() => board3d?.handleResize(), 80);
+      },
+      onRemoteStream: (stream) => {
+        els.remoteVideo.srcObject = stream;
+        els.topVideoBox.hidden = false;
+        els.callStatusLabel.textContent = 'Live Call';
+        setTimeout(() => board3d?.handleResize(), 80);
+      },
+      onCallState: (st) => {
+        if (st === 'calling') {
+          els.callStatusLabel.textContent = 'Calling...';
+          els.callControlsStrip.hidden = false;
+        } else if (st === 'active') {
+          els.callStatusLabel.textContent = 'Live Call';
+          els.callControlsStrip.hidden = false;
+        }
+        updateGameControlsUI();
+      },
+      onRemoteMediaState: ({ micOn, camOn }) => {
+        els.remoteMicOff.hidden = micOn;
+        els.remoteCamOff.hidden = camOn;
+      },
+      onCallEnded: () => {
+        resetCallUI();
+        updateGameControlsUI();
+        setTimeout(() => board3d?.handleResize(), 80);
+      },
       onOpponentDisconnected: () => {
         if (!appState.onlineConnected) return;
         appState.onlineConnected = false;
@@ -1329,6 +1414,47 @@
     });
     els.emojiGrid?.querySelectorAll('[data-emoji]').forEach((btn) => {
       btn.addEventListener('click', () => sendEmojiReaction(btn.dataset.emoji));
+    });
+
+    // Live Video Call buttons
+    els.startCallBtn?.addEventListener('click', async () => {
+      if (!appState.online || !appState.onlineConnected) {
+        showToast('Connect with a friend online first.');
+        return;
+      }
+      await appState.online.startCall();
+    });
+
+    els.acceptCallBtn?.addEventListener('click', async () => {
+      els.callInviteModal?.classList.remove('open');
+      await appState.online?.acceptIncomingCall();
+    });
+
+    els.declineCallBtn?.addEventListener('click', () => {
+      els.callInviteModal?.classList.remove('open');
+      appState.online?.declineIncomingCall();
+    });
+
+    els.toggleMicBtn?.addEventListener('click', () => {
+      const micOn = appState.online?.toggleMic();
+      els.toggleMicBtn.classList.toggle('muted', !micOn);
+      els.toggleMicBtn.setAttribute('aria-pressed', String(!micOn));
+      els.toggleMicBtn.textContent = micOn ? '🎤' : '🔇';
+      showToast(micOn ? 'Mic ON' : 'Mic Muted');
+    });
+
+    els.toggleCamBtn?.addEventListener('click', () => {
+      const camOn = appState.online?.toggleCam();
+      els.toggleCamBtn.classList.toggle('muted', !camOn);
+      els.toggleCamBtn.setAttribute('aria-pressed', String(!camOn));
+      els.toggleCamBtn.textContent = camOn ? '📷' : '🚫';
+      els.localCamOff.hidden = camOn;
+      showToast(camOn ? 'Camera ON' : 'Camera OFF');
+    });
+
+    els.endCallBtn?.addEventListener('click', () => {
+      appState.online?.endCall(true);
+      showToast('Call ended.');
     });
 
     els.resignBtn.addEventListener('click', () => {

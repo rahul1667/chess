@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2.1.1" />
+  <link rel="stylesheet" href="styles.css?v=2.2.0" />
 </head>
 <body class="theme-wood screen-home">
   <!-- ================= PAGE 1: HOME LOBBY ================= -->
@@ -234,6 +234,10 @@
             <button type="button" class="theme-dot slate" data-theme-pick="slate" title="Midnight Slate"></button>
           </div>
 
+          <button type="button" class="call-start-btn" id="startCallBtn" style="display:none;" title="Start Live Video Call" aria-label="Start Video Call">
+            📹 <span class="call-btn-text">Call</span>
+          </button>
+
           <button type="button" class="icon-btn" id="soundToggleBtn" title="Toggle Sound" aria-label="Toggle Sound">
             <span class="sound-icon-mirror">🔊</span>
           </button>
@@ -260,7 +264,14 @@
               </div>
             </div>
           </div>
-          <div class="clock" id="topClock" title="Total active time used (starts at 0:00)">0:00</div>
+          <div class="player-right-cluster">
+            <div class="clock" id="topClock" title="Total active time used (starts at 0:00)">0:00</div>
+            <div class="video-pip" id="topVideoBox" hidden>
+              <video id="remoteVideo" autoplay playsinline></video>
+              <div class="video-off-badge" id="remoteCamOff" hidden>📷 Off</div>
+              <span class="video-mic-flag" id="remoteMicOff" hidden>🔇</span>
+            </div>
+          </div>
         </div>
 
         <!-- Full 3D WebGL Chessboard Stage -->
@@ -284,7 +295,23 @@
               </div>
             </div>
           </div>
-          <div class="clock" id="bottomClock" title="Total active time used (starts at 0:00)">0:00</div>
+          <div class="player-right-cluster">
+            <div class="clock" id="bottomClock" title="Total active time used (starts at 0:00)">0:00</div>
+            <div class="video-pip self" id="bottomVideoBox" hidden>
+              <video id="localVideo" autoplay playsinline muted></video>
+              <div class="video-off-badge" id="localCamOff" hidden>📷 Off</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Call Controls Strip (Visible ONLY while on live Video Call!) -->
+        <div class="call-controls-strip" id="callControlsStrip" hidden>
+          <span class="call-live-tag"><span class="call-live-dot"></span> <span id="callStatusLabel">Live Call</span></span>
+          <div class="call-control-btns">
+            <button type="button" class="call-ctrl-btn" id="toggleMicBtn" aria-pressed="false" title="Mute / Unmute Mic">🎤</button>
+            <button type="button" class="call-ctrl-btn" id="toggleCamBtn" aria-pressed="false" title="Turn Camera On / Off">📷</button>
+            <button type="button" class="call-ctrl-btn end" id="endCallBtn" title="End Call">📵</button>
+          </div>
         </div>
 
         <!-- Bottom Horizontal Controls Bar (Clean 4 buttons: Options, Undo/Resign, Emoji, Moves) -->
@@ -415,6 +442,19 @@
     </div>
   </div>
 
+  <!-- Incoming Video Call Modal -->
+  <div class="modal-backdrop" id="callInviteModal" role="dialog" aria-modal="true" aria-labelledby="callInviteTitle">
+    <div class="modal-card gameover-card">
+      <div class="gameover-icon">📹</div>
+      <h2 id="callInviteTitle">Incoming Video Call!</h2>
+      <p id="callInviteText">Your friend wants to start a live video &amp; voice call while playing.</p>
+      <div class="gameover-actions">
+        <button type="button" class="btn btn-primary" id="acceptCallBtn">Accept Call</button>
+        <button type="button" class="btn btn-danger" id="declineCallBtn">Decline</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Incoming Online Challenge Modal (works on BOTH Home & Game screens!) -->
   <div class="modal-backdrop" id="challengeModal" role="dialog" aria-modal="true" aria-labelledby="challengeTitle">
     <div class="modal-card gameover-card">
@@ -432,11 +472,11 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="engine.js?v=2.1.1"></script>
-  <script src="pieces.js?v=2.1.1"></script>
-  <script src="board3d.js?v=2.1.1"></script>
-  <script src="online.js?v=2.1.1"></script>
-  <script src="app.js?v=2.1.1"></script>
+  <script src="engine.js?v=2.2.0"></script>
+  <script src="pieces.js?v=2.2.0"></script>
+  <script src="board3d.js?v=2.2.0"></script>
+  <script src="online.js?v=2.2.0"></script>
+  <script src="app.js?v=2.2.0"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
       window.addEventListener('load', () => {
