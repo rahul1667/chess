@@ -328,11 +328,11 @@
         roughness: 0.25,
         metalness: 0.2,
       });
-      // Black pieces: Exact user-requested #7F665E (polished mocha / rosewood-bronze)
+      // Black pieces: Piano Black Gloss (#252324, ultra-shiny lacquer finish)
       this.blackMat = new THREE.MeshStandardMaterial({
-        color: 0x7F665E,
-        roughness: 0.28,
-        metalness: 0.32,
+        color: 0x252324,
+        roughness: 0.12,
+        metalness: 0.58,
       });
       this.crossTex = makeCrossTexture();
 
