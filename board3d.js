@@ -233,7 +233,9 @@
       this.cb = callbacks;
       this.theme = 'wood';
       this.flipped = false;
-      this.overhead = false; // Fair top-down 3D camera for same-phone 2-Player tabletop play
+      this.overhead = false;
+      this.currentAngleY = 0;
+      this.targetAngleY = 0;
       this.ready = false;
 
       this.scene = null;
@@ -412,17 +414,21 @@
       this.frameEdgeMat.color.set(t.frameEdge);
     }
 
-    setFlipped(flipped) {
+    setFlipped(flipped, instant = false) {
       this.flipped = Boolean(flipped);
-      this.updateCamera(false);
+      this.targetAngleY = this.flipped ? Math.PI : 0;
+      if (instant) {
+        this.currentAngleY = this.targetAngleY;
+      }
+      this.updateCamera(this.currentAngleY);
     }
 
     setOverhead(enabled) {
       this.overhead = Boolean(enabled);
-      this.updateCamera(false);
+      this.updateCamera(this.currentAngleY);
     }
 
-    updateCamera() {
+    updateCamera(angleOverride = null) {
       if (!this.camera || !this.renderer) return;
       const w = Math.max(200, this.container.clientWidth || 360);
       const h = Math.max(200, this.container.clientHeight || 360);
@@ -436,8 +442,6 @@
       const tanHalfV = Math.tan(vFovRad / 2);
       const tanHalfH = tanHalfV * aspect;
 
-      // Tabletop 2-Player mode uses a fair near-90° overhead 3D angle so BOTH friends
-      // sitting across the same phone see an equally large, balanced, crisp 3D board!
       const elev = this.overhead
         ? 1.48
         : (aspect < 0.85 ? 1.0 : aspect < 1.15 ? 0.9 : 0.82);
@@ -450,7 +454,7 @@
         : (halfBoardD * Math.sin(elev) + 1.55) / tanHalfV;
 
       const dist = Math.max(distForWidth, distForHeight) * 1.03;
-      const angleY = this.flipped ? Math.PI : 0;
+      const angleY = angleOverride !== null ? angleOverride : this.currentAngleY;
 
       const horizontal = Math.cos(elev) * dist;
       const camY = Math.sin(elev) * dist;
@@ -642,6 +646,16 @@
             this.boardRoot.remove(this.invalidFX.mesh);
             this.invalidFX = null;
           }
+        }
+
+        // Smooth cinematic 180° camera orbit interpolation for Auto-Flip / Flip
+        const angleDiff = this.targetAngleY - this.currentAngleY;
+        if (Math.abs(angleDiff) > 0.002) {
+          this.currentAngleY += angleDiff * 0.12;
+          this.updateCamera(this.currentAngleY);
+        } else if (angleDiff !== 0) {
+          this.currentAngleY = this.targetAngleY;
+          this.updateCamera(this.currentAngleY);
         }
 
         this.renderer.render(this.scene, this.camera);
