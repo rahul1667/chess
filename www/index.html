@@ -3,205 +3,370 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RoyalChess — Play Classic Chess vs AI or Friend</title>
-  <meta name="description" content="Play full-rule chess with castling, en passant, promotion, smart AI levels, 2-player pass-and-play, move history, evaluation bar, and optional chess clocks." />
-  <meta name="theme-color" content="#1A1714" />
+  <title>RoyalChess — Classic Club Chess</title>
+  <meta name="description" content="Play full-rule chess vs AI (Easy, Medium, Hard), 2 Players locally, or online with friends using a 6-digit ID — with live turn-based timers and luxury club boards." />
+  <meta name="theme-color" content="#14110E" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="assets/icon-512.png" />
   <link rel="apple-touch-icon" href="assets/icon-512.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="theme-wood">
-  <header class="topbar">
-    <div class="topbar-inner">
+<body class="theme-wood screen-home">
+  <!-- ================= PAGE 1: HOME LOBBY ================= -->
+  <section class="page page-home" id="homePage" aria-label="RoyalChess Home">
+    <div class="home-bg-glow" aria-hidden="true"></div>
+    <div class="home-bg-grid" aria-hidden="true"></div>
+
+    <header class="home-nav">
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true">♛</div>
+        <img src="assets/icon-512.png" alt="RoyalChess" class="brand-logo-img" />
         <div>
-          <h1 class="brand-title">RoyalChess</h1>
-          <p class="brand-sub">Classic Club Chess</p>
+          <span class="brand-title">RoyalChess</span>
+          <span class="brand-sub">Classic Club Edition</span>
         </div>
       </div>
 
-      <div class="topbar-right">
-        <div class="status-badge" id="statusBadge">
-          <span class="status-dot" id="statusDot"></span>
-          <span id="statusText">White to move</span>
+      <div class="home-nav-actions">
+        <div class="theme-pills" role="group" aria-label="Board theme">
+          <button type="button" class="theme-dot wood active" data-theme-pick="wood" title="Classic Wood" aria-label="Classic Wood theme"></button>
+          <button type="button" class="theme-dot green" data-theme-pick="green" title="Tournament Green" aria-label="Tournament Green theme"></button>
+          <button type="button" class="theme-dot slate" data-theme-pick="slate" title="Midnight Slate" aria-label="Midnight Slate theme"></button>
         </div>
 
-        <button type="button" class="icon-btn" id="soundToggleBtn" title="Toggle Sound" aria-label="Toggle Sound">
-          <span id="soundIcon">🔊</span>
+        <button type="button" class="icon-btn" id="homeSoundBtn" title="Toggle Sound" aria-label="Toggle Sound">
+          <span class="sound-icon-mirror">🔊</span>
         </button>
       </div>
-    </div>
-  </header>
+    </header>
 
-  <main class="layout">
-    <!-- Board Column -->
-    <section class="board-column" aria-label="Chess Board">
-      <!-- Opponent / Top Player Bar -->
-      <div class="player-bar" id="topPlayerBar">
-        <div class="player-info">
-          <div class="player-avatar" id="topAvatar">♚</div>
-          <div class="player-meta">
-            <div class="player-name-row">
-              <span class="player-name" id="topName">Computer (Medium)</span>
-              <span class="turn-pill" id="topTurnPill">Thinking...</span>
+    <main class="home-main">
+      <div class="home-hero">
+        <div class="hero-eyebrow">
+          <span>♛</span> PLAY ANYTIME • OFFLINE &amp; ONLINE
+        </div>
+        <h1 class="home-title">
+          Master Every Move in
+          <span class="gold-text">Royal Style</span>
+        </h1>
+        <p class="home-subtitle">
+          Challenge a smart AI, play face-to-face with a friend, or connect live online with a 6-digit ID. Full official rules &amp; live turn timers built in.
+        </p>
+
+        <!-- Player Record Strip -->
+        <div class="home-stats">
+          <div class="home-stat">
+            <span class="home-stat-val" id="homeStatWins">0</span>
+            <span class="home-stat-label">Wins</span>
+          </div>
+          <div class="home-stat-sep"></div>
+          <div class="home-stat">
+            <span class="home-stat-val" id="homeStatDraws">0</span>
+            <span class="home-stat-label">Draws</span>
+          </div>
+          <div class="home-stat-sep"></div>
+          <div class="home-stat">
+            <span class="home-stat-val" id="homeStatLosses">0</span>
+            <span class="home-stat-label">Losses</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 Main Mode Cards -->
+      <div class="mode-grid" id="modeGrid">
+        <!-- Card 1: vs Computer -->
+        <button type="button" class="mode-card" id="pickAiCard" data-select="ai">
+          <div class="mode-card-top">
+            <div class="mode-icon gold">🤖</div>
+            <span class="mode-chip">3 Levels</span>
+          </div>
+          <h2>vs Computer</h2>
+          <p>Sharpen your strategy against Easy, Medium, or Hard AI opponents anytime offline.</p>
+          <span class="mode-cta">Choose Level →</span>
+        </button>
+
+        <!-- Card 2: 2 Players Local -->
+        <button type="button" class="mode-card" id="pickPvpCard" data-select="pvp">
+          <div class="mode-card-top">
+            <div class="mode-icon emerald">👥</div>
+            <span class="mode-chip">Pass &amp; Play</span>
+          </div>
+          <h2>2 Players</h2>
+          <p>Sit together and play classic face-to-face chess on one phone, tablet, or laptop.</p>
+          <span class="mode-cta">Play Together →</span>
+        </button>
+
+        <!-- Card 3: Play with Friend Online -->
+        <button type="button" class="mode-card featured" id="pickOnlineCard" data-select="online">
+          <div class="mode-card-top">
+            <div class="mode-icon sky">🌐</div>
+            <span class="mode-chip live">● Live Online</span>
+          </div>
+          <h2>Play with Friend</h2>
+          <p>Get a unique 6-digit ID, share it with your friend, and play live with synced timers.</p>
+          <span class="mode-cta">Get 6-Digit ID →</span>
+        </button>
+      </div>
+
+      <!-- Dynamic Setup Panel (Reveals when user selects a mode card) -->
+      <div class="setup-drawer" id="setupDrawer" hidden>
+        <!-- Computer Setup -->
+        <div class="setup-content" id="setupAi" hidden>
+          <div class="setup-head">
+            <div>
+              <h3>Computer Match Setup</h3>
+              <p>Pick AI strength and your side before starting.</p>
             </div>
-            <div class="captured-row">
-              <span class="captured-pieces" id="topCaptured"></span>
-              <span class="material-badge" id="topMaterial"></span>
+            <button type="button" class="modal-close-btn" data-close-setup="1" aria-label="Close setup">×</button>
+          </div>
+
+          <div class="level-grid" role="group" aria-label="AI Difficulty">
+            <button type="button" class="level-card" data-level="easy">
+              <span class="lvl-badge easy">Beginner</span>
+              <strong>Easy</strong>
+              <small>Relaxed &amp; friendly</small>
+            </button>
+            <button type="button" class="level-card active" data-level="medium">
+              <span class="lvl-badge med">Balanced</span>
+              <strong>Medium</strong>
+              <small>Smart tactical play</small>
+            </button>
+            <button type="button" class="level-card" data-level="hard">
+              <span class="lvl-badge hard">Strong</span>
+              <strong>Hard</strong>
+              <small>Deep search AI</small>
+            </button>
+          </div>
+
+          <div class="setup-row">
+            <div class="setup-label">Play as</div>
+            <div class="side-picker" role="group" aria-label="Choose your color">
+              <button type="button" class="side-btn active" data-side="w">♔ White</button>
+              <button type="button" class="side-btn" data-side="b">♚ Black</button>
+              <button type="button" class="side-btn" data-side="random">🎲 Random</button>
             </div>
           </div>
-        </div>
-        <div class="clock-group">
-          <div class="turn-timer" id="topTurnTimer" title="Current move / total time spent">0:00</div>
-          <div class="clock" id="topClock">∞</div>
-        </div>
-      </div>
 
-      <!-- Eval Bar + Chessboard -->
-      <div class="board-stage">
-        <div class="eval-bar" title="Position Evaluation (White vs Black)">
-          <div class="eval-fill-white" id="evalFillWhite" style="height: 50%;"></div>
-          <span class="eval-score" id="evalScore">0.0</span>
+          <button type="button" class="btn btn-primary btn-lg btn-full" id="startAiGameBtn">
+            Start Computer Match →
+          </button>
         </div>
 
-        <div class="board-frame">
-          <div class="chessboard" id="chessboard" role="grid" aria-label="Interactive chessboard"></div>
-        </div>
-      </div>
-
-      <!-- Bottom Player Bar -->
-      <div class="player-bar active" id="bottomPlayerBar">
-        <div class="player-info">
-          <div class="player-avatar light" id="bottomAvatar">♔</div>
-          <div class="player-meta">
-            <div class="player-name-row">
-              <span class="player-name" id="bottomName">You (White)</span>
-              <span class="turn-pill" id="bottomTurnPill">Your turn</span>
+        <!-- 2 Players Local Setup -->
+        <div class="setup-content" id="setupPvp" hidden>
+          <div class="setup-head">
+            <div>
+              <h3>2 Players (Same Device)</h3>
+              <p>White moves first. Both timers start at 0:00 and run on each player's turn.</p>
             </div>
-            <div class="captured-row">
-              <span class="captured-pieces" id="bottomCaptured"></span>
-              <span class="material-badge" id="bottomMaterial"></span>
+            <button type="button" class="modal-close-btn" data-close-setup="1" aria-label="Close setup">×</button>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-lg btn-full" id="startPvpGameBtn">
+            Start 2-Player Match →
+          </button>
+        </div>
+
+        <!-- Online Friend Setup -->
+        <div class="setup-content" id="setupOnline" hidden>
+          <div class="setup-head">
+            <div>
+              <h3>Play with Friend (Online)</h3>
+              <p>Share your 6-digit ID or enter your friend's ID to send a live match request.</p>
+            </div>
+            <button type="button" class="modal-close-btn" data-close-setup="1" aria-label="Close setup">×</button>
+          </div>
+
+          <div class="online-status-row">
+            <span class="online-dot" id="onlineStatusDot"></span>
+            <span id="onlineStatusText">Connecting...</span>
+          </div>
+
+          <div class="online-split">
+            <div class="my-id-box">
+              <span class="my-id-label">Your 6-Digit ID</span>
+              <div class="my-id-row">
+                <span class="my-id-code" id="myFriendId">------</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="copyIdBtn">Copy</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="refreshIdBtn" title="Generate new ID">↻</button>
+              </div>
+            </div>
+
+            <form class="friend-form" id="sendChallengeForm" autocomplete="off">
+              <label for="friendIdInput">Friend's 6-Digit ID</label>
+              <div class="friend-input-row">
+                <input
+                  type="text"
+                  id="friendIdInput"
+                  inputmode="numeric"
+                  maxlength="6"
+                  placeholder="482910"
+                  aria-label="Friend 6-digit ID"
+                />
+                <button type="submit" class="btn btn-primary" id="sendRequestBtn">Send Request</button>
+                <button type="button" class="btn btn-secondary" id="cancelRequestBtn" style="display:none;">Cancel</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <footer class="home-footer">
+        <span>♟ Castling, En Passant &amp; Promotion</span>
+        <span>•</span>
+        <span>⏱ Rule-Based Turn Timers (0:00 → ↑)</span>
+        <span>•</span>
+        <span>No Ads • Free Forever</span>
+      </footer>
+    </main>
+  </section>
+
+  <!-- ================= PAGE 2: GAME ROOM ================= -->
+  <section class="page page-game" id="gamePage" aria-label="RoyalChess Game Room">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <button type="button" class="back-home-btn" id="backHomeBtn">
+            <span>←</span> Home
+          </button>
+          <div class="brand-compact">
+            <span class="brand-compact-icon">♛</span>
+            <span class="brand-compact-title">RoyalChess</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="status-badge" id="statusBadge">
+            <span class="status-dot" id="statusDot"></span>
+            <span id="statusText">White to move</span>
+          </div>
+
+          <button type="button" class="icon-btn" id="soundToggleBtn" title="Toggle Sound" aria-label="Toggle Sound">
+            <span class="sound-icon-mirror">🔊</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- Board Column -->
+      <section class="board-column" aria-label="Chess Board">
+        <!-- Top Player Bar (ONLY ONE clean turn-based count-up timer) -->
+        <div class="player-bar" id="topPlayerBar">
+          <div class="player-info">
+            <div class="player-avatar" id="topAvatar">♚</div>
+            <div class="player-meta">
+              <div class="player-name-row">
+                <span class="player-name" id="topName">Computer (Medium)</span>
+                <span class="turn-pill" id="topTurnPill">Thinking...</span>
+              </div>
+              <div class="captured-row">
+                <span class="captured-pieces" id="topCaptured"></span>
+                <span class="material-badge" id="topMaterial"></span>
+              </div>
             </div>
           </div>
-        </div>
-        <div class="clock-group">
-          <div class="turn-timer" id="bottomTurnTimer" title="Current move / total time spent">0:00</div>
-          <div class="clock" id="bottomClock">∞</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Side Control Panel -->
-    <aside class="side-panel">
-      <!-- Game Setup -->
-      <div class="panel-card">
-        <div class="panel-section-title">Game Settings</div>
-
-        <div class="segmented three" role="group" aria-label="Game mode">
-          <button type="button" class="seg-btn active" data-mode="ai" id="modeAiBtn">vs AI</button>
-          <button type="button" class="seg-btn" data-mode="pvp" id="modePvpBtn">2 Players</button>
-          <button type="button" class="seg-btn" data-mode="online" id="modeOnlineBtn">Friend</button>
+          <div class="clock" id="topClock" title="Total active time used (starts at 0:00)">0:00</div>
         </div>
 
-        <div class="online-bar" id="onlineBar" style="display:none;">
-          <div class="online-bar-info">
-            <span class="online-dot" id="onlineBarDot"></span>
-            <span id="onlineBarText">Not connected</span>
+        <!-- Eval Bar + Chessboard -->
+        <div class="board-stage">
+          <div class="eval-bar" title="Position Evaluation (White vs Black)">
+            <div class="eval-fill-white" id="evalFillWhite" style="height: 50%;"></div>
+            <span class="eval-score" id="evalScore">0.0</span>
           </div>
-          <button type="button" class="online-manage-btn" id="openOnlineModalBtn">ID / Request</button>
-        </div>
 
-        <div class="settings-grid" id="aiSettings">
-          <div class="field">
-            <label for="difficultySelect">Difficulty</label>
-            <select id="difficultySelect">
-              <option value="easy">Easy</option>
-              <option value="medium" selected>Medium</option>
-              <option value="hard">Hard</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="sideSelect">Play as</label>
-            <select id="sideSelect">
-              <option value="w" selected>White</option>
-              <option value="b">Black</option>
-            </select>
+          <div class="board-frame">
+            <div class="chessboard" id="chessboard" role="grid" aria-label="Interactive chessboard"></div>
           </div>
         </div>
 
-        <div class="settings-grid">
-          <div class="field">
-            <label for="clockSelect">Time Control</label>
-            <select id="clockSelect">
-              <option value="0" selected>Untimed</option>
-              <option value="180">3 min Blitz</option>
-              <option value="300">5 min Blitz</option>
-              <option value="600">10 min Rapid</option>
-            </select>
+        <!-- Bottom Player Bar (ONLY ONE clean turn-based count-up timer) -->
+        <div class="player-bar active" id="bottomPlayerBar">
+          <div class="player-info">
+            <div class="player-avatar light" id="bottomAvatar">♔</div>
+            <div class="player-meta">
+              <div class="player-name-row">
+                <span class="player-name" id="bottomName">You (White)</span>
+                <span class="turn-pill" id="bottomTurnPill">Your turn</span>
+              </div>
+              <div class="captured-row">
+                <span class="captured-pieces" id="bottomCaptured"></span>
+                <span class="material-badge" id="bottomMaterial"></span>
+              </div>
+            </div>
           </div>
-          <div class="field">
-            <label for="themeSelect">Board Theme</label>
-            <select id="themeSelect">
-              <option value="wood" selected>Classic Wood</option>
-              <option value="green">Tournament Green</option>
-              <option value="slate">Midnight Slate</option>
-            </select>
+          <div class="clock" id="bottomClock" title="Total active time used (starts at 0:00)">0:00</div>
+        </div>
+      </section>
+
+      <!-- Focused Side Panel -->
+      <aside class="side-panel">
+        <div class="panel-card">
+          <div class="match-meta-row">
+            <div>
+              <div class="panel-section-title" style="margin:0 0 2px;">Active Match</div>
+              <div class="match-mode-label" id="matchModeLabel">vs Computer • Medium</div>
+            </div>
+            <div class="theme-pills small" role="group" aria-label="Board theme">
+              <button type="button" class="theme-dot wood active" data-theme-pick="wood" title="Classic Wood"></button>
+              <button type="button" class="theme-dot green" data-theme-pick="green" title="Tournament Green"></button>
+              <button type="button" class="theme-dot slate" data-theme-pick="slate" title="Midnight Slate"></button>
+            </div>
+          </div>
+
+          <div class="action-buttons">
+            <button type="button" class="btn btn-primary" id="newGameBtn">
+              <span>↻</span> New Match
+            </button>
+            <button type="button" class="btn btn-secondary" id="undoBtn">
+              <span>↩</span> Undo
+            </button>
+            <button type="button" class="btn btn-secondary" id="hintBtn">
+              <span>💡</span> Hint
+            </button>
+            <button type="button" class="btn btn-danger" id="resignBtn" style="display:none;">
+              <span>🏳</span> Resign
+            </button>
+            <button type="button" class="btn btn-secondary" id="flipBtn">
+              <span>⇅</span> Flip
+            </button>
           </div>
         </div>
 
-        <div class="action-buttons">
-          <button type="button" class="btn btn-primary" id="newGameBtn">
-            <span>↻</span> New Game
-          </button>
-          <button type="button" class="btn btn-secondary" id="undoBtn">
-            <span>↩</span> Undo
-          </button>
-          <button type="button" class="btn btn-secondary" id="hintBtn">
-            <span>💡</span> Hint
-          </button>
-          <button type="button" class="btn btn-danger" id="resignBtn" style="display:none;">
-            <span>🏳</span> Resign
-          </button>
-          <button type="button" class="btn btn-secondary" id="flipBtn">
-            <span>⇅</span> Flip
-          </button>
+        <!-- Move History -->
+        <div class="panel-card history-card">
+          <div class="panel-header-row">
+            <div class="panel-section-title" style="margin:0;">Move History</div>
+            <span class="ply-count" id="moveCountLabel">0 plies</span>
+          </div>
+          <div class="moves-list" id="movesList">
+            <div class="moves-empty">Make a move to begin — timer starts on your turn!</div>
+          </div>
         </div>
-      </div>
 
-      <!-- Move History -->
-      <div class="panel-card history-card">
-        <div class="panel-header-row">
-          <div class="panel-section-title" style="margin:0;">Move History</div>
-          <span class="ply-count" id="moveCountLabel">0 moves</span>
+        <!-- Stats -->
+        <div class="panel-card stats-card">
+          <div class="stat">
+            <span class="stat-val" id="statWins">0</span>
+            <span class="stat-label">Wins</span>
+          </div>
+          <div class="stat">
+            <span class="stat-val" id="statDraws">0</span>
+            <span class="stat-label">Draws</span>
+          </div>
+          <div class="stat">
+            <span class="stat-val" id="statLosses">0</span>
+            <span class="stat-label">Losses</span>
+          </div>
         </div>
-        <div class="moves-list" id="movesList">
-          <div class="moves-empty">Make a move to begin the game!</div>
-        </div>
-      </div>
+      </aside>
+    </main>
+  </section>
 
-      <!-- Stats -->
-      <div class="panel-card stats-card">
-        <div class="stat">
-          <span class="stat-val" id="statWins">0</span>
-          <span class="stat-label">Wins</span>
-        </div>
-        <div class="stat">
-          <span class="stat-val" id="statDraws">0</span>
-          <span class="stat-label">Draws</span>
-        </div>
-        <div class="stat">
-          <span class="stat-val" id="statLosses">0</span>
-          <span class="stat-label">Losses</span>
-        </div>
-      </div>
-    </aside>
-  </main>
-
+  <!-- ================= MODALS ================= -->
   <!-- Promotion Modal -->
   <div class="modal-backdrop" id="promoModal" role="dialog" aria-modal="true" aria-label="Choose promotion piece">
     <div class="modal-card promo-card">
@@ -220,57 +385,13 @@
       <p class="gameover-timing" id="gameOverTiming"></p>
       <div class="gameover-actions">
         <button type="button" class="btn btn-primary" id="playAgainBtn">Play Again</button>
-        <button type="button" class="btn btn-secondary" id="closeGameOverBtn">Inspect Board</button>
+        <button type="button" class="btn btn-secondary" id="gameOverHomeBtn">Home</button>
+        <button type="button" class="btn btn-secondary" id="closeGameOverBtn">Inspect</button>
       </div>
     </div>
   </div>
 
-  <!-- Online Friend Modal -->
-  <div class="modal-backdrop" id="onlineModal" role="dialog" aria-modal="true" aria-labelledby="onlineModalTitle">
-    <div class="modal-card online-card">
-      <button type="button" class="modal-close-btn" id="closeOnlineModalBtn" aria-label="Close">×</button>
-      <h3 id="onlineModalTitle">Play with Friend (Online)</h3>
-      <p class="modal-sub">Share your 6-digit ID or enter your friend's ID to send a match request.</p>
-
-      <div class="online-status-row">
-        <span class="online-dot" id="onlineModalDot"></span>
-        <span id="onlineModalStatus">Connecting...</span>
-      </div>
-
-      <div class="my-id-box">
-        <span class="my-id-label">Your 6-Digit ID</span>
-        <div class="my-id-row">
-          <span class="my-id-code" id="myFriendId">------</span>
-          <button type="button" class="btn btn-secondary btn-sm" id="copyIdBtn">Copy</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="refreshIdBtn" title="Generate new ID">↻</button>
-        </div>
-      </div>
-
-      <form class="friend-form" id="sendChallengeForm" autocomplete="off">
-        <label for="friendIdInput">Friend's 6-Digit ID</label>
-        <div class="friend-input-row">
-          <input
-            type="text"
-            id="friendIdInput"
-            inputmode="numeric"
-            maxlength="6"
-            placeholder="e.g. 482910"
-            aria-label="Friend 6-digit ID"
-          />
-          <select id="onlineClockSelect" aria-label="Online time control">
-            <option value="0">Untimed</option>
-            <option value="180">3 min</option>
-            <option value="300" selected>5 min</option>
-            <option value="600">10 min</option>
-          </select>
-        </div>
-        <button type="submit" class="btn btn-primary btn-full" id="sendRequestBtn">Send Request</button>
-        <button type="button" class="btn btn-secondary btn-full" id="cancelRequestBtn" style="display:none;">Cancel Request</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- Incoming Challenge Modal -->
+  <!-- Incoming Online Challenge Modal (works on BOTH Home & Game screens!) -->
   <div class="modal-backdrop" id="challengeModal" role="dialog" aria-modal="true" aria-labelledby="challengeTitle">
     <div class="modal-card gameover-card">
       <div class="gameover-icon">⚔️</div>
