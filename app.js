@@ -105,6 +105,10 @@
     flipBtn: document.getElementById('flipBtn'),
     movesList: document.getElementById('movesList'),
     moveCountLabel: document.getElementById('moveCountLabel'),
+    moveCountBadge: document.getElementById('moveCountBadge'),
+    openMovesBtn: document.getElementById('openMovesBtn'),
+    movesModal: document.getElementById('movesModal'),
+    closeMovesModalBtn: document.getElementById('closeMovesModalBtn'),
     statWins: document.getElementById('statWins'),
     statDraws: document.getElementById('statDraws'),
     statLosses: document.getElementById('statLosses'),
@@ -373,7 +377,7 @@
     els.undoBtn.style.display = isOnline ? 'none' : 'inline-flex';
     els.hintBtn.style.display = isOnline ? 'none' : 'inline-flex';
     els.resignBtn.style.display = isOnline && appState.onlineConnected && !isGameEffectivelyOver() ? 'inline-flex' : 'none';
-    els.newGameBtn.textContent = isOnline ? '← Leave' : '↻ New Match';
+    els.newGameBtn.textContent = isOnline ? '← Leave' : '↻ New';
 
     if (appState.mode === 'ai') {
       els.matchModeLabel.textContent = `vs Computer • ${getDiffLabel(appState.difficulty)}`;
@@ -865,6 +869,7 @@
   function renderHistory() {
     const hist = appState.game.history;
     els.moveCountLabel.textContent = `${hist.length} ${hist.length === 1 ? 'ply' : 'plies'}`;
+    if (els.moveCountBadge) els.moveCountBadge.textContent = String(hist.length);
     if (hist.length === 0) {
       els.movesList.innerHTML = '<div class="moves-empty">Make a move to begin — timer starts on your turn!</div>';
       return;
@@ -1135,11 +1140,24 @@
       els.gameOverModal.classList.remove('open');
     });
 
+    els.openMovesBtn.addEventListener('click', () => {
+      els.movesModal.classList.add('open');
+    });
+
+    els.closeMovesModalBtn.addEventListener('click', () => {
+      els.movesModal.classList.remove('open');
+    });
+
+    els.movesModal.addEventListener('click', (e) => {
+      if (e.target === els.movesModal) els.movesModal.classList.remove('open');
+    });
+
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         appState.selected = null;
         appState.legalForSelected = [];
         els.gameOverModal.classList.remove('open');
+        els.movesModal.classList.remove('open');
         if (appState.screen === 'game') renderBoard();
       } else if (appState.screen === 'game' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();

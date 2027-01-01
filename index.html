@@ -238,9 +238,16 @@
         </div>
 
         <div class="topbar-right">
+          <div class="match-pill" id="matchModeLabel">vs Computer • Medium</div>
           <div class="status-badge" id="statusBadge">
             <span class="status-dot" id="statusDot"></span>
             <span id="statusText">White to move</span>
+          </div>
+
+          <div class="theme-pills small" role="group" aria-label="Board theme">
+            <button type="button" class="theme-dot wood active" data-theme-pick="wood" title="Classic Wood"></button>
+            <button type="button" class="theme-dot green" data-theme-pick="green" title="Tournament Green"></button>
+            <button type="button" class="theme-dot slate" data-theme-pick="slate" title="Midnight Slate"></button>
           </div>
 
           <button type="button" class="icon-btn" id="soundToggleBtn" title="Toggle Sound" aria-label="Toggle Sound">
@@ -250,8 +257,8 @@
       </div>
     </header>
 
-    <main class="layout">
-      <!-- Board Column -->
+    <main class="layout single-col">
+      <!-- Single Centered Board Column -->
       <section class="board-column" aria-label="Chess Board">
         <!-- Top Player Bar (ONLY ONE clean turn-based count-up timer) -->
         <div class="player-bar" id="topPlayerBar">
@@ -300,73 +307,52 @@
           </div>
           <div class="clock" id="bottomClock" title="Total active time used (starts at 0:00)">0:00</div>
         </div>
+
+        <!-- Bottom Horizontal Controls Bar (Single Column) -->
+        <div class="bottom-toolbar" role="toolbar" aria-label="Game controls">
+          <button type="button" class="btn btn-primary toolbar-btn" id="newGameBtn">↻ New</button>
+          <button type="button" class="btn btn-secondary toolbar-btn" id="undoBtn">↩ Undo</button>
+          <button type="button" class="btn btn-secondary toolbar-btn" id="hintBtn">💡 Hint</button>
+          <button type="button" class="btn btn-danger toolbar-btn" id="resignBtn" style="display:none;">🏳 Resign</button>
+          <button type="button" class="btn btn-secondary toolbar-btn" id="flipBtn">⇅ Flip</button>
+          <button type="button" class="btn btn-secondary toolbar-btn" id="openMovesBtn">
+            📜 Moves <span class="moves-pill-count" id="moveCountBadge">0</span>
+          </button>
+        </div>
       </section>
-
-      <!-- Focused Side Panel -->
-      <aside class="side-panel">
-        <div class="panel-card">
-          <div class="match-meta-row">
-            <div>
-              <div class="panel-section-title" style="margin:0 0 2px;">Active Match</div>
-              <div class="match-mode-label" id="matchModeLabel">vs Computer • Medium</div>
-            </div>
-            <div class="theme-pills small" role="group" aria-label="Board theme">
-              <button type="button" class="theme-dot wood active" data-theme-pick="wood" title="Classic Wood"></button>
-              <button type="button" class="theme-dot green" data-theme-pick="green" title="Tournament Green"></button>
-              <button type="button" class="theme-dot slate" data-theme-pick="slate" title="Midnight Slate"></button>
-            </div>
-          </div>
-
-          <div class="action-buttons">
-            <button type="button" class="btn btn-primary" id="newGameBtn">
-              <span>↻</span> New Match
-            </button>
-            <button type="button" class="btn btn-secondary" id="undoBtn">
-              <span>↩</span> Undo
-            </button>
-            <button type="button" class="btn btn-secondary" id="hintBtn">
-              <span>💡</span> Hint
-            </button>
-            <button type="button" class="btn btn-danger" id="resignBtn" style="display:none;">
-              <span>🏳</span> Resign
-            </button>
-            <button type="button" class="btn btn-secondary" id="flipBtn">
-              <span>⇅</span> Flip
-            </button>
-          </div>
-        </div>
-
-        <!-- Move History -->
-        <div class="panel-card history-card">
-          <div class="panel-header-row">
-            <div class="panel-section-title" style="margin:0;">Move History</div>
-            <span class="ply-count" id="moveCountLabel">0 plies</span>
-          </div>
-          <div class="moves-list" id="movesList">
-            <div class="moves-empty">Make a move to begin — timer starts on your turn!</div>
-          </div>
-        </div>
-
-        <!-- Stats -->
-        <div class="panel-card stats-card">
-          <div class="stat">
-            <span class="stat-val" id="statWins">0</span>
-            <span class="stat-label">Wins</span>
-          </div>
-          <div class="stat">
-            <span class="stat-val" id="statDraws">0</span>
-            <span class="stat-label">Draws</span>
-          </div>
-          <div class="stat">
-            <span class="stat-val" id="statLosses">0</span>
-            <span class="stat-label">Losses</span>
-          </div>
-        </div>
-      </aside>
     </main>
   </section>
 
   <!-- ================= MODALS ================= -->
+  <!-- Move History Modal (Clean Drawer without crowding the board) -->
+  <div class="modal-backdrop" id="movesModal" role="dialog" aria-modal="true" aria-labelledby="movesModalTitle">
+    <div class="modal-card moves-modal-card">
+      <div class="moves-modal-head">
+        <div>
+          <h3 id="movesModalTitle">Move History</h3>
+          <span class="ply-count" id="moveCountLabel">0 plies</span>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeMovesModalBtn" aria-label="Close">×</button>
+      </div>
+      <div class="moves-list" id="movesList">
+        <div class="moves-empty">Make a move to begin — timer starts on your turn!</div>
+      </div>
+      <div class="stats-card modal-stats">
+        <div class="stat">
+          <span class="stat-val" id="statWins">0</span>
+          <span class="stat-label">Wins</span>
+        </div>
+        <div class="stat">
+          <span class="stat-val" id="statDraws">0</span>
+          <span class="stat-label">Draws</span>
+        </div>
+        <div class="stat">
+          <span class="stat-val" id="statLosses">0</span>
+          <span class="stat-label">Losses</span>
+        </div>
+      </div>
+    </div>
+  </div>
   <!-- Promotion Modal -->
   <div class="modal-backdrop" id="promoModal" role="dialog" aria-modal="true" aria-label="Choose promotion piece">
     <div class="modal-card promo-card">
