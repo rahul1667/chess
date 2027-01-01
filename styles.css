@@ -2158,3 +2158,69 @@ body.screen-game .page-game {
 }
 
 /* Auto-flip mode rotates the 3D camera smoothly each turn — keep both player bars upright! */
+
+/* Emoji Reaction Picker & Pop Bubble beside Player Name / ID */
+.emoji-bubble {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(231, 200, 136, 0.2);
+  border: 1px solid rgba(231, 200, 136, 0.55);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transform: scale(0.4);
+  pointer-events: none;
+  flex-shrink: 0;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.emoji-bubble.show {
+  opacity: 1;
+  transform: scale(1);
+  animation: emojiPop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+@keyframes emojiPop {
+  0% { transform: scale(0.35) rotate(-14deg); }
+  55% { transform: scale(1.24) rotate(8deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.emoji-modal-card {
+  text-align: left;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 9px;
+}
+
+.emoji-pick {
+  aspect-ratio: 1 / 1;
+  border-radius: 13px;
+  border: 1.5px solid var(--border);
+  background: #171310;
+  font-size: 1.7rem;
+  display: grid;
+  place-items: center;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.emoji-pick:hover {
+  border-color: var(--accent);
+  background: rgba(231, 200, 136, 0.14);
+  transform: scale(1.08);
+}
+
+.emoji-pick:active {
+  transform: scale(0.95);
+}

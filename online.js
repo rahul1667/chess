@@ -281,6 +281,9 @@
         case 'REMATCH_ACCEPT':
           this.cb.onRematchAccept?.(data);
           break;
+        case 'EMOJI':
+          if (data.emoji) this.cb.onRemoteEmoji?.(String(data.emoji).slice(0, 8), data.fromId || this.remoteId);
+          break;
         case 'LEAVE':
           this.closeActiveMatch(true);
           break;
@@ -325,6 +328,10 @@
 
     sendRematchAccept(newWhiteId) {
       return this.sendRaw({ type: 'REMATCH_ACCEPT', whiteId: newWhiteId });
+    }
+
+    sendEmoji(emoji) {
+      return this.sendRaw({ type: 'EMOJI', emoji: String(emoji).slice(0, 8), fromId: this.myId });
     }
 
     leaveMatch() {

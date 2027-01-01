@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2.0.10" />
+  <link rel="stylesheet" href="styles.css?v=2.0.11" />
 </head>
 <body class="theme-wood screen-home">
   <!-- ================= PAGE 1: HOME LOBBY ================= -->
@@ -268,6 +268,7 @@
               <div class="player-name-row">
                 <span class="player-name" id="topName">Computer (Medium)</span>
                 <span class="turn-pill" id="topTurnPill">Thinking...</span>
+                <span class="emoji-bubble" id="topEmojiBubble" aria-live="polite"></span>
               </div>
               <div class="captured-row">
                 <span class="captured-pieces" id="topCaptured"></span>
@@ -291,6 +292,7 @@
               <div class="player-name-row">
                 <span class="player-name" id="bottomName">You (White)</span>
                 <span class="turn-pill" id="bottomTurnPill">Your turn</span>
+                <span class="emoji-bubble" id="bottomEmojiBubble" aria-live="polite"></span>
               </div>
               <div class="captured-row">
                 <span class="captured-pieces" id="bottomCaptured"></span>
@@ -301,12 +303,12 @@
           <div class="clock" id="bottomClock" title="Total active time used (starts at 0:00)">0:00</div>
         </div>
 
-        <!-- Bottom Horizontal Controls Bar (Clean — New, Hint & Dots inside Options!) -->
+        <!-- Bottom Horizontal Controls Bar (Clean 4 buttons: Options, Undo/Resign, Emoji, Moves) -->
         <div class="bottom-toolbar" role="toolbar" aria-label="Game controls">
           <button type="button" class="btn btn-primary toolbar-btn" id="openOptionsBtn">⚙ Options</button>
           <button type="button" class="btn btn-secondary toolbar-btn" id="undoBtn">↩ Undo</button>
           <button type="button" class="btn btn-danger toolbar-btn" id="resignBtn" style="display:none;">🏳 Resign</button>
-          <button type="button" class="btn btn-secondary toolbar-btn" id="flipBtn">⇅ Flip</button>
+          <button type="button" class="btn btn-secondary toolbar-btn" id="openEmojiBtn">😄 Emoji</button>
           <button type="button" class="btn btn-secondary toolbar-btn" id="openMovesBtn">
             📜 Moves <span class="moves-pill-count" id="moveCountBadge">0</span>
           </button>
@@ -328,8 +330,36 @@
       </div>
       <div class="options-stack">
         <button type="button" class="btn btn-primary btn-full option-item" id="newGameBtn">↻ New Match</button>
+        <button type="button" class="btn btn-secondary btn-full option-item" id="flipBtn">⇅ Flip Board</button>
         <button type="button" class="btn btn-secondary btn-full option-item" id="hintBtn">💡 Show Hint</button>
         <button type="button" class="btn btn-secondary btn-full option-item" id="guidesToggleBtn" aria-pressed="false">◎ Move Dots: OFF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Emoji Reactions Modal (Tease / React to Opponent Live!) -->
+  <div class="modal-backdrop" id="emojiModal" role="dialog" aria-modal="true" aria-labelledby="emojiModalTitle">
+    <div class="modal-card emoji-modal-card">
+      <div class="moves-modal-head">
+        <div>
+          <h3 id="emojiModalTitle">Send Emoji</h3>
+          <span class="ply-count" id="emojiSubLabel">Pops right beside your friend's ID</span>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeEmojiModalBtn" aria-label="Close">×</button>
+      </div>
+      <div class="emoji-grid" id="emojiGrid">
+        <button type="button" class="emoji-pick" data-emoji="😂" aria-label="Laugh">😂</button>
+        <button type="button" class="emoji-pick" data-emoji="😜" aria-label="Tease">😜</button>
+        <button type="button" class="emoji-pick" data-emoji="😎" aria-label="Cool">😎</button>
+        <button type="button" class="emoji-pick" data-emoji="🔥" aria-label="Fire">🔥</button>
+        <button type="button" class="emoji-pick" data-emoji="😱" aria-label="Shock">😱</button>
+        <button type="button" class="emoji-pick" data-emoji="🤔" aria-label="Thinking">🤔</button>
+        <button type="button" class="emoji-pick" data-emoji="😤" aria-label="Competitive">😤</button>
+        <button type="button" class="emoji-pick" data-emoji="💀" aria-label="Checkmate tease">💀</button>
+        <button type="button" class="emoji-pick" data-emoji="👏" aria-label="Clap">👏</button>
+        <button type="button" class="emoji-pick" data-emoji="🫡" aria-label="Respect">🫡</button>
+        <button type="button" class="emoji-pick" data-emoji="🤝" aria-label="Good game">🤝</button>
+        <button type="button" class="emoji-pick" data-emoji="🏆" aria-label="Winner">🏆</button>
       </div>
     </div>
   </div>
@@ -404,11 +434,11 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="engine.js?v=2.0.10"></script>
-  <script src="pieces.js?v=2.0.10"></script>
-  <script src="board3d.js?v=2.0.10"></script>
-  <script src="online.js?v=2.0.10"></script>
-  <script src="app.js?v=2.0.10"></script>
+  <script src="engine.js?v=2.0.11"></script>
+  <script src="pieces.js?v=2.0.11"></script>
+  <script src="board3d.js?v=2.0.11"></script>
+  <script src="online.js?v=2.0.11"></script>
+  <script src="app.js?v=2.0.11"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
       window.addEventListener('load', () => {

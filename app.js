@@ -90,6 +90,8 @@
     bottomName: document.getElementById('bottomName'),
     topTurnPill: document.getElementById('topTurnPill'),
     bottomTurnPill: document.getElementById('bottomTurnPill'),
+    topEmojiBubble: document.getElementById('topEmojiBubble'),
+    bottomEmojiBubble: document.getElementById('bottomEmojiBubble'),
     topCaptured: document.getElementById('topCaptured'),
     bottomCaptured: document.getElementById('bottomCaptured'),
     topMaterial: document.getElementById('topMaterial'),
@@ -106,6 +108,10 @@
     guidesToggleBtn: document.getElementById('guidesToggleBtn'),
     resignBtn: document.getElementById('resignBtn'),
     flipBtn: document.getElementById('flipBtn'),
+    openEmojiBtn: document.getElementById('openEmojiBtn'),
+    emojiModal: document.getElementById('emojiModal'),
+    closeEmojiModalBtn: document.getElementById('closeEmojiModalBtn'),
+    emojiGrid: document.getElementById('emojiGrid'),
     openMovesBtn: document.getElementById('openMovesBtn'),
     movesModal: document.getElementById('movesModal'),
     closeMovesModalBtn: document.getElementById('closeMovesModalBtn'),
@@ -216,6 +222,36 @@
 
   function saveStats() {
     try { localStorage.setItem(STORAGE_STATS, JSON.stringify(appState.stats)); } catch {}
+  }
+
+  let topEmojiTimer = null;
+  let bottomEmojiTimer = null;
+
+  function showEmojiBubble(target, emoji) {
+    const el = target === 'top' ? els.topEmojiBubble : els.bottomEmojiBubble;
+    if (!el) return;
+    el.textContent = emoji;
+    el.classList.remove('show');
+    void el.offsetWidth; // restart bounce animation cleanly
+    el.classList.add('show');
+
+    if (target === 'top') {
+      clearTimeout(topEmojiTimer);
+      topEmojiTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    } else {
+      clearTimeout(bottomEmojiTimer);
+      bottomEmojiTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+  }
+
+  function sendEmojiReaction(emoji) {
+    playTone(580, 0.08, 'triangle', 0.06, 0);
+    playTone(760, 0.12, 'triangle', 0.06, 0.06);
+    showEmojiBubble('bottom', emoji);
+    if (appState.mode === 'online' && appState.onlineConnected && appState.online) {
+      appState.online.sendEmoji(emoji);
+    }
+    els.emojiModal?.classList.remove('open');
   }
 
   function showToast(msg) {
@@ -905,6 +941,12 @@
         startNewGame();
         showToast(`Rematch! You play ${iAmWhite ? 'White' : 'Black'}`);
       },
+      onRemoteEmoji: (emoji, fromId) => {
+        showEmojiBubble('top', emoji);
+        playTone(520, 0.09, 'sine', 0.07, 0);
+        playTone(680, 0.14, 'triangle', 0.07, 0.08);
+        if (fromId) showToast(`Friend ${fromId}: ${emoji}`);
+      },
       onOpponentDisconnected: () => {
         if (!appState.onlineConnected) return;
         appState.onlineConnected = false;
@@ -1031,8 +1073,18 @@
       });
     }
     els.flipBtn.addEventListener('click', () => {
+      els.optionsModal?.classList.remove('open');
       appState.flipped = !appState.flipped;
       renderAll(false);
+    });
+
+    els.openEmojiBtn?.addEventListener('click', () => els.emojiModal?.classList.add('open'));
+    els.closeEmojiModalBtn?.addEventListener('click', () => els.emojiModal?.classList.remove('open'));
+    els.emojiModal?.addEventListener('click', (e) => {
+      if (e.target === els.emojiModal) els.emojiModal.classList.remove('open');
+    });
+    els.emojiGrid?.querySelectorAll('[data-emoji]').forEach((btn) => {
+      btn.addEventListener('click', () => sendEmojiReaction(btn.dataset.emoji));
     });
 
     els.resignBtn.addEventListener('click', () => {
@@ -1072,6 +1124,7 @@
         els.gameOverModal.classList.remove('open');
         els.movesModal.classList.remove('open');
         els.optionsModal?.classList.remove('open');
+        els.emojiModal?.classList.remove('open');
         if (appState.screen === 'game') render3DBoard(false);
       } else if (appState.screen === 'game' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
