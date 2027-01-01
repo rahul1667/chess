@@ -7,6 +7,7 @@
   const STORAGE_STATS = 'royalchess_stats_v1';
   const STORAGE_THEME = 'royalchess_theme_v1';
   const STORAGE_SOUND = 'royalchess_sound_v1';
+  const STORAGE_GUIDES = 'royalchess_move_guides_v1';
 
   const appState = {
     screen: 'home', // 'home' | 'game'
@@ -44,6 +45,7 @@
 
     soundOn: localStorage.getItem(STORAGE_SOUND) !== '0',
     theme: localStorage.getItem(STORAGE_THEME) || 'wood',
+    showMoveGuides: localStorage.getItem(STORAGE_GUIDES) === '1', // OFF by default (optional!)
     stats: loadStats(),
   };
 
@@ -98,6 +100,7 @@
     newGameBtn: document.getElementById('newGameBtn'),
     undoBtn: document.getElementById('undoBtn'),
     hintBtn: document.getElementById('hintBtn'),
+    guidesToggleBtn: document.getElementById('guidesToggleBtn'),
     resignBtn: document.getElementById('resignBtn'),
     flipBtn: document.getElementById('flipBtn'),
     openMovesBtn: document.getElementById('openMovesBtn'),
@@ -265,6 +268,13 @@
     return null;
   }
 
+  function applyMoveGuidesUI() {
+    if (!els.guidesToggleBtn) return;
+    els.guidesToggleBtn.classList.toggle('active-3d', appState.showMoveGuides);
+    els.guidesToggleBtn.setAttribute('aria-pressed', String(appState.showMoveGuides));
+    els.guidesToggleBtn.textContent = appState.showMoveGuides ? '◉ Dots' : '◎ Dots';
+  }
+
   function render3DBoard(syncPieces = true) {
     if (!board3d || !board3d.ready) return;
     const lastRecord = appState.game.history[appState.game.history.length - 1] || null;
@@ -276,11 +286,13 @@
     board3d.setFlipped(appState.flipped);
     board3d.syncOverlays({
       selected: appState.selected,
-      legalTargets: appState.legalForSelected.map((m) => ({
-        r: m.to.r,
-        c: m.to.c,
-        isCapture: Boolean(m.captured || m.isEnPassant),
-      })),
+      legalTargets: appState.showMoveGuides
+        ? appState.legalForSelected.map((m) => ({
+            r: m.to.r,
+            c: m.to.c,
+            isCapture: Boolean(m.captured || m.isEnPassant),
+          }))
+        : [],
       lastMove,
       checkKing: findCheckedKingPos(),
       hintMove: appState.hintMove,
@@ -993,6 +1005,15 @@
 
     els.undoBtn.addEventListener('click', handleUndo);
     els.hintBtn.addEventListener('click', handleHint);
+    if (els.guidesToggleBtn) {
+      els.guidesToggleBtn.addEventListener('click', () => {
+        appState.showMoveGuides = !appState.showMoveGuides;
+        try { localStorage.setItem(STORAGE_GUIDES, appState.showMoveGuides ? '1' : '0'); } catch {}
+        applyMoveGuidesUI();
+        render3DBoard(false);
+        showToast(appState.showMoveGuides ? 'Move dots ON' : 'Move dots OFF (Pro mode)');
+      });
+    }
     els.flipBtn.addEventListener('click', () => {
       appState.flipped = !appState.flipped;
       renderAll(false);
@@ -1065,6 +1086,7 @@
       el.textContent = appState.soundOn ? '🔊' : '🔇';
     });
     applyTheme(appState.theme);
+    applyMoveGuidesUI();
     renderStats();
     bindEvents();
   }

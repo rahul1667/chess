@@ -7,10 +7,11 @@
 
   const THEMES = {
     wood: {
-      lightBase: '#EAD6B2', lightGrain: '#D6BC8D',
-      darkBase: '#7D4B2A', darkGrain: '#5D351A',
-      frame: '#4B2B17', frameEdge: '#2D180C',
-      bg: 0x16120E,
+      // Default Royal Luxury: Cream/Light Peach (#F5D9B8) + Deep Charcoal Black (#171717)
+      lightBase: '#F5D9B8', lightGrain: '#E3BF96',
+      darkBase: '#171717', darkGrain: '#2A2A2A',
+      frame: '#2B221B', frameEdge: '#120E0B',
+      bg: 0x0F1115,
     },
     green: {
       lightBase: '#ECEAD7', lightGrain: '#D8D5BC',
@@ -293,11 +294,11 @@
       this.renderer.domElement.style.height = '100%';
       this.renderer.domElement.style.touchAction = 'none';
 
-      // Brighter, clearer PBR studio lighting so EVERY Ivory & Ebony 3D piece pops crisply!
-      const hemi = new THREE.HemisphereLight(0xFFF8EE, 0x3D3026, 0.95);
+      // Metallic PBR studio lighting so Silver-White & Navy-Metallic Black gleam brilliantly!
+      const hemi = new THREE.HemisphereLight(0xF6F9FF, 0x263142, 1.15);
       this.scene.add(hemi);
 
-      const keyLight = new THREE.DirectionalLight(0xFFF4DC, 1.55);
+      const keyLight = new THREE.DirectionalLight(0xFFF6EA, 1.75);
       keyLight.position.set(7.5, 13.5, 8.5);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.width = 1024;
@@ -313,24 +314,25 @@
       keyLight.shadow.radius = 2.4;
       this.scene.add(keyLight);
 
-      const rimLight = new THREE.DirectionalLight(0xDDEEFF, 0.9);
+      const rimLight = new THREE.DirectionalLight(0xB8D4FF, 1.35);
       rimLight.position.set(-7, 8, -9);
       this.scene.add(rimLight);
 
-      const frontFill = new THREE.DirectionalLight(0xFFF0DC, 0.65);
+      const frontFill = new THREE.DirectionalLight(0xE8F1FF, 0.85);
       frontFill.position.set(-4, 6, 10);
       this.scene.add(frontFill);
 
-      // High-contrast 3D Staunton Materials
+      // White pieces: Silver / Metallic White
       this.whiteMat = new THREE.MeshStandardMaterial({
-        color: 0xFAF2DF,
-        roughness: 0.28,
-        metalness: 0.06,
+        color: 0xEBF0F6,
+        roughness: 0.22,
+        metalness: 0.56,
       });
+      // Black pieces: Dark Navy Blue / Metallic Black
       this.blackMat = new THREE.MeshStandardMaterial({
-        color: 0x4A3B32,
-        roughness: 0.25,
-        metalness: 0.16,
+        color: 0x1A2A44,
+        roughness: 0.24,
+        metalness: 0.62,
       });
       this.crossTex = makeCrossTexture();
 
@@ -396,7 +398,7 @@
       this.theme = THEMES[themeName] ? themeName : 'wood';
       if (!this.scene) return;
       const t = THEMES[this.theme];
-      const isMarble = this.theme !== 'wood';
+      const isMarble = true;
 
       this.scene.background = new THREE.Color(t.bg);
       this.lightSquareMat.map?.dispose();
