@@ -255,6 +255,7 @@
       onSquareClick: (r, c) => handleSquareClick(r, c),
     });
     board3d.applyTheme(appState.theme);
+    board3d.setOverhead(appState.mode === 'pvp');
     board3d.setFlipped(appState.flipped);
   }
 
@@ -286,6 +287,7 @@
     if (syncPieces) {
       board3d.syncBoard(appState.game.board, lastMove);
     }
+    board3d.setOverhead(appState.mode === 'pvp');
     board3d.setFlipped(appState.flipped);
     board3d.syncOverlays({
       selected: appState.selected,
@@ -433,6 +435,7 @@
 
   function updateGameControlsUI() {
     const isOnline = appState.mode === 'online';
+    document.body.classList.toggle('mode-pvp', appState.mode === 'pvp');
     els.undoBtn.style.display = isOnline ? 'none' : 'inline-flex';
     els.hintBtn.style.display = isOnline ? 'none' : 'inline-flex';
     els.resignBtn.style.display = isOnline && appState.onlineConnected && !isGameEffectivelyOver() ? 'inline-flex' : 'none';

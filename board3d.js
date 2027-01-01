@@ -233,6 +233,7 @@
       this.cb = callbacks;
       this.theme = 'wood';
       this.flipped = false;
+      this.overhead = false; // Fair top-down 3D camera for same-phone 2-Player tabletop play
       this.ready = false;
 
       this.scene = null;
@@ -416,6 +417,11 @@
       this.updateCamera(false);
     }
 
+    setOverhead(enabled) {
+      this.overhead = Boolean(enabled);
+      this.updateCamera(false);
+    }
+
     updateCamera() {
       if (!this.camera || !this.renderer) return;
       const w = Math.max(200, this.container.clientWidth || 360);
@@ -430,12 +436,18 @@
       const tanHalfV = Math.tan(vFovRad / 2);
       const tanHalfH = tanHalfV * aspect;
 
-      // Account for the front-facing corner perspective slightly widening closer ranks
-      const elev = aspect < 0.85 ? 1.0 : aspect < 1.15 ? 0.9 : 0.82;
-      const halfBoardW = 4.72; // half of board + wooden frame (4.59 + tiny margin)
-      const halfBoardD = 4.72;
+      // Tabletop 2-Player mode uses a fair near-90° overhead 3D angle so BOTH friends
+      // sitting across the same phone see an equally large, balanced, crisp 3D board!
+      const elev = this.overhead
+        ? 1.48
+        : (aspect < 0.85 ? 1.0 : aspect < 1.15 ? 0.9 : 0.82);
+
+      const halfBoardW = this.overhead ? 4.66 : 4.72;
+      const halfBoardD = this.overhead ? 4.66 : 4.72;
       const distForWidth = halfBoardW / tanHalfH + halfBoardD * Math.cos(elev) * 0.65;
-      const distForHeight = (halfBoardD * Math.sin(elev) + 1.55) / tanHalfV;
+      const distForHeight = this.overhead
+        ? (halfBoardD / tanHalfV) * 1.02
+        : (halfBoardD * Math.sin(elev) + 1.55) / tanHalfV;
 
       const dist = Math.max(distForWidth, distForHeight) * 1.03;
       const angleY = this.flipped ? Math.PI : 0;
@@ -447,7 +459,7 @@
         camY,
         Math.cos(angleY) * horizontal
       );
-      this.camera.lookAt(0, 0.18, 0);
+      this.camera.lookAt(0, this.overhead ? 0 : 0.18, 0);
     }
 
     handleResize() {

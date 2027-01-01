@@ -2156,3 +2156,8 @@ body.screen-game .page-game {
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
 }
+
+/* Same-Device 2-Player Tabletop Mode: rotate top player bar 180° so friend across the phone reads it right-side up! */
+body.mode-pvp #topPlayerBar {
+  transform: rotate(180deg);
+}
