@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Android Studio / Capacitor local build outputs
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.jks
+*.keystore
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

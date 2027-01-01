@@ -1,0 +1,18 @@
+{
+  "name": "RoyalChess — Classic Club Chess",
+  "short_name": "RoyalChess",
+  "description": "Play classic full-rule chess offline against AI (Easy, Medium, Hard) or 2 players on the same device.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1A1714",
+  "theme_color": "#1A1714",
+  "icons": [
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

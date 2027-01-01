@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoyalChess — Play Classic Chess vs AI or Friend</title>
+  <meta name="description" content="Play full-rule chess with castling, en passant, promotion, smart AI levels, 2-player pass-and-play, move history, evaluation bar, and optional chess clocks." />
+  <meta name="theme-color" content="#1A1714" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="assets/icon-512.png" />
+  <link rel="apple-touch-icon" href="assets/icon-512.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="theme-wood">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">♛</div>
+        <div>
+          <h1 class="brand-title">RoyalChess</h1>
+          <p class="brand-sub">Classic Club Chess</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="status-badge" id="statusBadge">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">White to move</span>
+        </div>
+
+        <button type="button" class="icon-btn" id="soundToggleBtn" title="Toggle Sound" aria-label="Toggle Sound">
+          <span id="soundIcon">🔊</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Board Column -->
+    <section class="board-column" aria-label="Chess Board">
+      <!-- Opponent / Top Player Bar -->
+      <div class="player-bar" id="topPlayerBar">
+        <div class="player-info">
+          <div class="player-avatar" id="topAvatar">♚</div>
+          <div class="player-meta">
+            <div class="player-name-row">
+              <span class="player-name" id="topName">Computer (Medium)</span>
+              <span class="turn-pill" id="topTurnPill">Thinking...</span>
+            </div>
+            <div class="captured-row">
+              <span class="captured-pieces" id="topCaptured"></span>
+              <span class="material-badge" id="topMaterial"></span>
+            </div>
+          </div>
+        </div>
+        <div class="clock" id="topClock">∞</div>
+      </div>
+
+      <!-- Eval Bar + Chessboard -->
+      <div class="board-stage">
+        <div class="eval-bar" title="Position Evaluation (White vs Black)">
+          <div class="eval-fill-white" id="evalFillWhite" style="height: 50%;"></div>
+          <span class="eval-score" id="evalScore">0.0</span>
+        </div>
+
+        <div class="board-frame">
+          <div class="chessboard" id="chessboard" role="grid" aria-label="Interactive chessboard"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Player Bar -->
+      <div class="player-bar active" id="bottomPlayerBar">
+        <div class="player-info">
+          <div class="player-avatar light" id="bottomAvatar">♔</div>
+          <div class="player-meta">
+            <div class="player-name-row">
+              <span class="player-name" id="bottomName">You (White)</span>
+              <span class="turn-pill" id="bottomTurnPill">Your turn</span>
+            </div>
+            <div class="captured-row">
+              <span class="captured-pieces" id="bottomCaptured"></span>
+              <span class="material-badge" id="bottomMaterial"></span>
+            </div>
+          </div>
+        </div>
+        <div class="clock" id="bottomClock">∞</div>
+      </div>
+    </section>
+
+    <!-- Side Control Panel -->
+    <aside class="side-panel">
+      <!-- Game Setup -->
+      <div class="panel-card">
+        <div class="panel-section-title">Game Settings</div>
+
+        <div class="segmented" role="group" aria-label="Game mode">
+          <button type="button" class="seg-btn active" data-mode="ai" id="modeAiBtn">vs Computer</button>
+          <button type="button" class="seg-btn" data-mode="pvp" id="modePvpBtn">2 Players</button>
+        </div>
+
+        <div class="settings-grid" id="aiSettings">
+          <div class="field">
+            <label for="difficultySelect">Difficulty</label>
+            <select id="difficultySelect">
+              <option value="easy">Easy</option>
+              <option value="medium" selected>Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sideSelect">Play as</label>
+            <select id="sideSelect">
+              <option value="w" selected>White</option>
+              <option value="b">Black</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settings-grid">
+          <div class="field">
+            <label for="clockSelect">Time Control</label>
+            <select id="clockSelect">
+              <option value="0" selected>Untimed</option>
+              <option value="180">3 min Blitz</option>
+              <option value="300">5 min Blitz</option>
+              <option value="600">10 min Rapid</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="themeSelect">Board Theme</label>
+            <select id="themeSelect">
+              <option value="wood" selected>Classic Wood</option>
+              <option value="green">Tournament Green</option>
+              <option value="slate">Midnight Slate</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="action-buttons">
+          <button type="button" class="btn btn-primary" id="newGameBtn">
+            <span>↻</span> New Game
+          </button>
+          <button type="button" class="btn btn-secondary" id="undoBtn">
+            <span>↩</span> Undo
+          </button>
+          <button type="button" class="btn btn-secondary" id="hintBtn">
+            <span>💡</span> Hint
+          </button>
+          <button type="button" class="btn btn-secondary" id="flipBtn">
+            <span>⇅</span> Flip
+          </button>
+        </div>
+      </div>
+
+      <!-- Move History -->
+      <div class="panel-card history-card">
+        <div class="panel-header-row">
+          <div class="panel-section-title" style="margin:0;">Move History</div>
+          <span class="ply-count" id="moveCountLabel">0 moves</span>
+        </div>
+        <div class="moves-list" id="movesList">
+          <div class="moves-empty">Make a move to begin the game!</div>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="panel-card stats-card">
+        <div class="stat">
+          <span class="stat-val" id="statWins">0</span>
+          <span class="stat-label">Wins</span>
+        </div>
+        <div class="stat">
+          <span class="stat-val" id="statDraws">0</span>
+          <span class="stat-label">Draws</span>
+        </div>
+        <div class="stat">
+          <span class="stat-val" id="statLosses">0</span>
+          <span class="stat-label">Losses</span>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Promotion Modal -->
+  <div class="modal-backdrop" id="promoModal" role="dialog" aria-modal="true" aria-label="Choose promotion piece">
+    <div class="modal-card promo-card">
+      <h3>Promote Pawn</h3>
+      <p>Choose your new piece:</p>
+      <div class="promo-choices" id="promoChoices"></div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div class="modal-backdrop" id="gameOverModal" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+    <div class="modal-card gameover-card">
+      <div class="gameover-icon" id="gameOverIcon">🏆</div>
+      <h2 id="gameOverTitle">Checkmate!</h2>
+      <p id="gameOverSub">White wins the game.</p>
+      <div class="gameover-actions">
+        <button type="button" class="btn btn-primary" id="playAgainBtn">Play Again</button>
+        <button type="button" class="btn btn-secondary" id="closeGameOverBtn">Inspect Board</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="engine.js"></script>
+  <script src="pieces.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

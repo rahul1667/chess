@@ -1,0 +1,20 @@
+{
+  "name": "royalchess-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RoyalChess — Classic Club Chess web & Android app (Capacitor + Play Store ready)",
+  "scripts": {
+    "sync:www": "node scripts/sync-www.mjs",
+    "cap:add": "npm run sync:www && npx cap add android",
+    "cap:sync": "npm run sync:www && npx cap sync android",
+    "cap:open": "npx cap open android",
+    "test:engine": "node scripts/test-engine.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}
