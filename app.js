@@ -798,6 +798,9 @@
     if (els.startCallBtn) {
       els.startCallBtn.style.display = isOnline && appState.onlineConnected && !appState.online?.callActive ? 'inline-flex' : 'none';
     }
+    if (appState.screen === 'game') {
+      setTimeout(() => board3d?.handleResize(), 40);
+    }
     els.newGameBtn.textContent = isOnline ? '← Leave Match' : '↻ New Match';
 
     if (appState.mode === 'ai') els.matchModeLabel.textContent = `vs Computer • ${getDiffLabel(appState.difficulty)}`;
@@ -1883,6 +1886,18 @@
     };
     window.addEventListener('pagehide', notifyLeave);
     window.addEventListener('beforeunload', notifyLeave);
+
+    // Recover WebGL 3D board & PeerJS signaling when returning from WhatsApp / background tab on mobile
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        if (appState.screen === 'game' && board3d) {
+          setTimeout(() => board3d.ensureAliveAndRender?.(), 80);
+        }
+        if (appState.online && appState.online.peer && !appState.online.peer.destroyed && appState.online.peer.disconnected) {
+          try { appState.online.peer.reconnect(); } catch {}
+        }
+      }
+    });
 
     // Lock zoom ONLY on the 3D board container itself — NEVER block Home page scrolling!
     const boardEl = els.board3dContainer;

@@ -251,6 +251,12 @@
       this.raycaster = new THREE.Raycaster();
       this.pointer = new THREE.Vector2();
       this.rafId = null;
+      this.contextLost = false;
+      this.lastBoard = null;
+      this.lastMoveCache = null;
+      this.lastOverlays = null;
+      this.visibilityHandler = null;
+      this.isMobileGPU = (window.innerWidth || 800) <= 900 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
 
       this.whiteMat = null;
       this.blackMat = null;
@@ -269,6 +275,20 @@
         return;
       }
 
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this.boardRoot = new THREE.Group();
+      this.piecesGroup = new THREE.Group();
+      this.overlayGroup = new THREE.Group();
+      this.squares = [];
+      this.pieceMeshes = new Map();
+      this.animations = [];
+      this.invalidFX = null;
+      this.ready = false;
+      this.contextLost = false;
+
       const w = Math.max(240, this.container.clientWidth || 360);
       const h = Math.max(240, this.container.clientHeight || 360);
 
@@ -277,13 +297,19 @@
         this.scene.background = new THREE.Color(THEMES[this.theme].bg);
 
         this.camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 150);
-        this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        this.renderer.setSize(w, h);
+        this.renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          powerPreference: 'default',
+          preserveDrawingBuffer: true,
+          alpha: false,
+        });
+        const maxDpr = this.isMobileGPU ? 1.5 : 2;
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+        this.renderer.setSize(w, h, false);
         this.renderer.shadowMap.enabled = true;
-        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.shadowMap.type = this.isMobileGPU ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.15;
+        this.renderer.toneMappingExposure = 1.18;
       } catch (err) {
         console.error('3D init error:', err);
         this.container.innerHTML = `<div style="display:grid;place-items:center;height:100%;color:#CFC6B8;padding:24px;text-align:center;font-size:0.9rem;">WebGL 3D error: ${String(err && err.message ? err.message : err)}</div>`;
@@ -292,20 +318,42 @@
 
       this.container.innerHTML = '';
       this.container.appendChild(this.renderer.domElement);
-      this.renderer.domElement.style.display = 'block';
-      this.renderer.domElement.style.width = '100%';
-      this.renderer.domElement.style.height = '100%';
-      this.renderer.domElement.style.touchAction = 'none';
+      const canvas = this.renderer.domElement;
+      canvas.style.display = 'block';
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
+      canvas.style.touchAction = 'none';
+
+      // Prevent solid-black canvas on mobile WebGL context loss (tab switch / camera / GPU reset)
+      canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        this.contextLost = true;
+      }, false);
+
+      canvas.addEventListener('webglcontextrestored', () => {
+        this.contextLost = false;
+        this.restoreAfterContextLoss();
+      }, false);
+
+      if (!this.visibilityHandler) {
+        this.visibilityHandler = () => {
+          if (document.visibilityState === 'visible') {
+            this.ensureAliveAndRender();
+          }
+        };
+        document.addEventListener('visibilitychange', this.visibilityHandler);
+      }
 
       // Warm balanced lighting to show true #7F665E mocha-bronze & warm ivory tones clearly
-      const hemi = new THREE.HemisphereLight(0xFFF9F2, 0x3D322E, 1.15);
+      const hemi = new THREE.HemisphereLight(0xFFF9F2, 0x3D322E, 1.2);
       this.scene.add(hemi);
 
       const keyLight = new THREE.DirectionalLight(0xFFF6EC, 1.65);
       keyLight.position.set(7.5, 13.5, 8.5);
       keyLight.castShadow = true;
-      keyLight.shadow.mapSize.width = 1024;
-      keyLight.shadow.mapSize.height = 1024;
+      const shadowRes = this.isMobileGPU ? 512 : 1024;
+      keyLight.shadow.mapSize.width = shadowRes;
+      keyLight.shadow.mapSize.height = shadowRes;
       keyLight.shadow.camera.near = 2;
       keyLight.shadow.camera.far = 36;
       const d = 6.2;
@@ -349,12 +397,44 @@
       this.updateCamera(false);
 
       // Interaction listeners (locked camera — tap/click directly on squares/pieces!)
-      this.renderer.domElement.addEventListener('pointerup', (e) => this.handlePointerUp(e));
+      canvas.addEventListener('pointerup', (e) => this.handlePointerUp(e));
+      if (this.resizeObserver) this.resizeObserver.disconnect();
       this.resizeObserver = new ResizeObserver(() => this.handleResize());
       this.resizeObserver.observe(this.container);
 
       this.ready = true;
+      this.handleResize();
+      if (this.lastBoard) {
+        this.syncBoard(this.lastBoard, null);
+      }
+      if (this.lastOverlays) {
+        this.syncOverlays(this.lastOverlays);
+      }
+      this.renderer.render(this.scene, this.camera);
       this.startLoop();
+    }
+
+    restoreAfterContextLoss() {
+      try {
+        this.init();
+      } catch (err) {
+        console.warn('3D restore failed:', err);
+      }
+    }
+
+    ensureAliveAndRender() {
+      if (!this.renderer) return;
+      const gl = this.renderer.getContext?.();
+      if (this.contextLost || (gl && gl.isContextLost && gl.isContextLost())) {
+        this.restoreAfterContextLoss();
+        return;
+      }
+      this.handleResize();
+      if (this.scene && this.camera) {
+        try {
+          this.renderer.render(this.scene, this.camera);
+        } catch {}
+      }
     }
 
     squareToWorld(r, c) {
@@ -468,11 +548,20 @@
     }
 
     handleResize() {
-      if (!this.renderer || !this.camera) return;
-      const w = Math.max(200, this.container.clientWidth || 360);
-      const h = Math.max(200, this.container.clientHeight || 360);
-      this.renderer.setSize(w, h);
+      if (!this.renderer || !this.camera || this.contextLost) return;
+      const rect = this.container.getBoundingClientRect();
+      const rawW = rect.width || this.container.clientWidth || 0;
+      const rawH = rect.height || this.container.clientHeight || 0;
+      if (rawW < 40 || rawH < 40) return; // avoid collapsing WebGL buffer to 0x0!
+      const w = Math.round(rawW);
+      const h = Math.round(rawH);
+      const maxDpr = this.isMobileGPU ? 1.5 : 2;
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+      this.renderer.setSize(w, h, false);
       this.updateCamera();
+      try {
+        this.renderer.render(this.scene, this.camera);
+      } catch {}
     }
 
     handlePointerUp(ev) {
@@ -496,7 +585,9 @@
     }
 
     syncBoard(board, lastMove = null) {
-      if (!this.ready) return;
+      this.lastBoard = board ? board.map((row) => row.map((p) => (p ? { ...p } : null))) : null;
+      this.lastMoveCache = lastMove;
+      if (!this.ready || this.contextLost) return;
 
       // Clear old pieces & rebuild cleanly, animating moved piece with a crisp 3D hop
       const prevMap = new Map(this.pieceMeshes);
@@ -539,8 +630,10 @@
       }
     }
 
-    syncOverlays({ selected, legalTargets = [], lastMove, checkKing, hintMove }) {
-      if (!this.ready) return;
+    syncOverlays(opts) {
+      this.lastOverlays = opts;
+      if (!this.ready || this.contextLost) return;
+      const { selected, legalTargets = [], lastMove, checkKing, hintMove } = opts;
       this.overlayGroup.clear();
 
       const addTileGlow = (r, c, colorHex, opacity = 0.45, y = 0.008) => {
@@ -621,6 +714,12 @@
     startLoop() {
       const tick = (now) => {
         this.rafId = requestAnimationFrame(tick);
+        if (this.contextLost || !this.renderer || !this.scene || !this.camera) return;
+        const gl = this.renderer.getContext?.();
+        if (gl && gl.isContextLost && gl.isContextLost()) {
+          this.contextLost = true;
+          return;
+        }
 
         // Smooth flat surface slide animation (no frog-like jump/hop!)
         for (let i = this.animations.length - 1; i >= 0; i--) {

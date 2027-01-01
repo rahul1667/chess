@@ -26,6 +26,8 @@
       this.heartbeatTimer = null;
       this.lastSeenAt = 0;
       this.iceDisconnectTimer = null;
+      this.connectTimeoutTimer = null;
+      this.requestTimeoutTimer = null;
 
       // WebRTC Video/Audio Call state
       this.mediaCall = null;
@@ -310,12 +312,65 @@
       }
 
       if (this.peer && !this.peer.destroyed && !forceNewId) {
+        if (this.peer.disconnected) {
+          try {
+            this.setStatus('connecting', 'Reconnecting...');
+            this.peer.reconnect();
+            clearTimeout(this.connectTimeoutTimer);
+            this.connectTimeoutTimer = setTimeout(() => {
+              if (this.status === 'connecting') {
+                this.destroyPeerOnly();
+                this.openPeerWithRandomId(true);
+              }
+            }, 8000);
+            return;
+          } catch {}
+        }
         if (this.status === 'ready' || this.status === 'connected') return;
       }
 
       this.destroyPeerOnly();
       this.retries = 0;
       this.openPeerWithRandomId(!forceNewId);
+    }
+
+    ensureSignalingConnected(callback) {
+      if (!this.isLibraryLoaded()) {
+        this.setStatus('error', 'Online library could not load. Check internet.');
+        return;
+      }
+      if (!this.peer || this.peer.destroyed) {
+        this.connect(false);
+        this.waitForReady(callback, 9000);
+        return;
+      }
+      if (this.peer.disconnected) {
+        try {
+          this.setStatus('connecting', 'Reconnecting...');
+          this.peer.reconnect();
+        } catch {}
+        this.waitForReady(callback, 9000);
+        return;
+      }
+      if (this.peer.open) {
+        callback?.();
+      } else {
+        this.waitForReady(callback, 9000);
+      }
+    }
+
+    waitForReady(callback, timeoutMs = 9000) {
+      const started = Date.now();
+      const poll = setInterval(() => {
+        if (this.peer && !this.peer.destroyed && this.peer.open && !this.peer.disconnected) {
+          clearInterval(poll);
+          callback?.();
+        } else if (Date.now() - started >= timeoutMs) {
+          clearInterval(poll);
+          this.setStatus('error', 'Server slow/unreachable. Tap Refresh (↻) to retry.');
+          this.cb.onError?.('Connection timed out — check internet & retry.');
+        }
+      }, 200);
     }
 
     setProfile(profile) {
@@ -331,8 +386,14 @@
         ? String(this.myId)
         : randomSixDigits();
       this.myId = code;
-      this.cb.onIdAssigned?.(code);
       this.setStatus('connecting', 'Connecting...');
+      clearTimeout(this.connectTimeoutTimer);
+      this.connectTimeoutTimer = setTimeout(() => {
+        if (this.status === 'connecting' && this.peer && !this.peer.open) {
+          this.setStatus('error', 'Connection slow. Tap ↻ to retry.');
+          this.cb.onError?.('Online server timed out. Tap ↻ or check internet.');
+        }
+      }, 10000);
 
       try {
         this.peer = new window.Peer(PEER_PREFIX + code, {
@@ -345,11 +406,14 @@
           },
         });
       } catch {
+        clearTimeout(this.connectTimeoutTimer);
         this.setStatus('error', 'Unable to initialize online connection.');
         return;
       }
 
       this.peer.on('open', () => {
+        clearTimeout(this.connectTimeoutTimer);
+        this.cb.onIdAssigned?.(code);
         this.setStatus('ready', 'Online & ready');
       });
 
@@ -368,6 +432,8 @@
       });
 
       this.peer.on('error', (err) => {
+        clearTimeout(this.connectTimeoutTimer);
+        clearTimeout(this.requestTimeoutTimer);
         const type = err?.type || '';
         if (type === 'unavailable-id' && this.retries < MAX_ID_RETRIES) {
           this.retries++;
@@ -377,11 +443,13 @@
         }
         if (type === 'peer-unavailable') {
           this.pendingOutgoing = null;
+          this.closeActiveMatch(false);
           this.setStatus('ready', 'Friend ID not found or offline.');
           this.cb.onError?.('Friend ID not found or currently offline.');
           return;
         }
         if (type === 'network' || type === 'server-error' || type === 'socket-error') {
+          this.pendingOutgoing = null;
           this.setStatus('error', 'Connection error. Check internet & retry.');
           this.cb.onError?.('Network error connecting to online service.');
           return;
@@ -391,8 +459,14 @@
       });
 
       this.peer.on('disconnected', () => {
-        if (this.peer && !this.peer.destroyed && !this.conn) {
-          this.setStatus('error', 'Disconnected from signaling server.');
+        if (this.peer && !this.peer.destroyed) {
+          // Silently auto-reconnect signaling on mobile tab switch / flaky Wi-Fi!
+          setTimeout(() => {
+            if (this.peer && !this.peer.destroyed && this.peer.disconnected) {
+              try { this.peer.reconnect(); } catch {}
+            }
+          }, 800);
+          if (!this.conn) this.setStatus('connecting', 'Reconnecting...');
         }
       });
     }
@@ -407,22 +481,45 @@
         this.cb.onError?.('You cannot send a request to your own ID.');
         return false;
       }
-      if (!this.peer || this.peer.destroyed || this.status === 'connecting') {
-        this.cb.onError?.('Still connecting — please wait a second.');
-        return false;
+
+      // If signaling dropped on mobile backgrounding, auto-reconnect FIRST then send!
+      if (!this.peer || this.peer.destroyed || this.peer.disconnected || !this.peer.open) {
+        this.setStatus('requesting', `Reconnecting to invite ${clean}...`);
+        this.ensureSignalingConnected(() => this.sendRequest(clean, timeControlSec));
+        return true;
       }
 
+      clearTimeout(this.requestTimeoutTimer);
       this.closeActiveMatch(false);
       this.pendingOutgoing = { targetId: clean, timeControlSec };
       this.setStatus('requesting', `Sending request to ${clean}...`);
 
-      const conn = this.peer.connect(PEER_PREFIX + clean, {
-        reliable: true,
-        serialization: 'json',
-      });
+      let conn;
+      try {
+        conn = this.peer.connect(PEER_PREFIX + clean, {
+          reliable: true,
+          serialization: 'json',
+        });
+      } catch {
+        this.pendingOutgoing = null;
+        this.setStatus('ready', 'Online & ready');
+        this.cb.onError?.('Failed to send request — please retry.');
+        return false;
+      }
       this.conn = conn;
 
+      // Never let the UI hang forever on mobile if conn.on('open') never arrives!
+      this.requestTimeoutTimer = setTimeout(() => {
+        if (this.status === 'requesting' && this.conn === conn && !conn.open) {
+          this.pendingOutgoing = null;
+          this.closeActiveMatch(false);
+          this.setStatus('ready', 'Request timed out — friend offline or blocked.');
+          this.cb.onError?.('Request timed out. Make sure both phones have the page open!');
+        }
+      }, 12000);
+
       conn.on('open', () => {
+        clearTimeout(this.requestTimeoutTimer);
         this.remoteId = clean;
         this.sendRaw({
           type: 'CHALLENGE',
@@ -436,7 +533,9 @@
       conn.on('data', (data) => this.handleData(data, conn));
       conn.on('close', () => this.handleConnectionClosed(conn));
       conn.on('error', () => {
+        clearTimeout(this.requestTimeoutTimer);
         if (this.conn === conn) {
+          this.pendingOutgoing = null;
           this.cb.onError?.('Could not reach friend (network/firewall blocked).');
           this.closeActiveMatch(false);
           this.setStatus('ready', 'Online & ready');
@@ -447,6 +546,7 @@
     }
 
     cancelOutgoingRequest() {
+      clearTimeout(this.requestTimeoutTimer);
       if (this.conn) {
         this.sendRaw({ type: 'CANCEL' });
       }
@@ -689,6 +789,7 @@
     }
 
     closeActiveMatch(notifyDisconnect = false) {
+      clearTimeout(this.requestTimeoutTimer);
       this.endCall(false);
       this.stopHeartbeat();
       if (this.conn) {
@@ -705,6 +806,8 @@
     }
 
     destroyPeerOnly() {
+      clearTimeout(this.connectTimeoutTimer);
+      clearTimeout(this.requestTimeoutTimer);
       if (this.peer) {
         try {
           this.peer.destroy();
