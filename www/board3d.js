@@ -326,11 +326,11 @@
       this.scene.add(frontFill);
 
       // High-contrast Luxury 3D Staunton Colors (pop crisply on BOTH #F5D9B8 Peach & #171717 Charcoal!)
-      // White pieces: Crisp Pearl Ivory
+      // White pieces: Rich Warm Desi Ghee / Butter-Gold Ivory (#E7C888)
       this.whiteMat = new THREE.MeshStandardMaterial({
-        color: 0xF8F4EC,
-        roughness: 0.24,
-        metalness: 0.14,
+        color: 0xE7C888,
+        roughness: 0.25,
+        metalness: 0.22,
       });
       // Black pieces: Rich Polished Mahogany-Bronze (#8C4A2B) — unmistakably visible on charcoal squares!
       this.blackMat = new THREE.MeshStandardMaterial({
