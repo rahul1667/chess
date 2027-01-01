@@ -244,9 +244,122 @@
     }
   }
 
+  function playNoiseBurst(duration, filterFreq, gainVal = 0.08, delay = 0) {
+    if (!appState.soundOn) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const sampleCount = Math.max(1, Math.floor(audioCtx.sampleRate * duration));
+    const buffer = audioCtx.createBuffer(1, sampleCount, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount);
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = filterFreq;
+    filter.Q.value = 1.4;
+    const gain = audioCtx.createGain();
+    const start = audioCtx.currentTime + delay;
+    gain.gain.setValueAtTime(gainVal, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start(start);
+  }
+
+  function playGlide(startFreq, endFreq, duration, type = 'sine', gainVal = 0.08, delay = 0) {
+    if (!appState.soundOn) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const start = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(startFreq, start);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), start + duration);
+    gain.gain.setValueAtTime(gainVal, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(start);
+    osc.stop(start + duration);
+  }
+
+  function playEmojiSound(emoji) {
+    if (!appState.soundOn) return;
+    switch (emoji) {
+      case '😂': // Rapid playful laugh bounce ("ha-ha-ha-ha")
+        playGlide(520, 760, 0.08, 'triangle', 0.08, 0);
+        playGlide(560, 820, 0.08, 'triangle', 0.08, 0.11);
+        playGlide(600, 880, 0.08, 'triangle', 0.08, 0.22);
+        playGlide(540, 740, 0.12, 'triangle', 0.07, 0.33);
+        break;
+      case '😜': // Goofy cartoon boing tease
+        playGlide(340, 720, 0.11, 'sine', 0.09, 0);
+        playGlide(720, 290, 0.14, 'sine', 0.09, 0.1);
+        playGlide(360, 620, 0.11, 'triangle', 0.07, 0.23);
+        break;
+      case '😎': // Smooth cool major-7th chord
+        playTone(330, 0.38, 'triangle', 0.06, 0);
+        playTone(415, 0.38, 'triangle', 0.055, 0.04);
+        playTone(494, 0.38, 'triangle', 0.055, 0.08);
+        playTone(622, 0.42, 'sine', 0.06, 0.12);
+        break;
+      case '🔥': // Sizzling rising fire whoosh
+        playNoiseBurst(0.28, 1600, 0.07, 0);
+        playGlide(240, 740, 0.22, 'sawtooth', 0.045, 0.02);
+        playTone(880, 0.2, 'triangle', 0.06, 0.18);
+        break;
+      case '😱': // Dramatic startled gasp
+        playGlide(260, 960, 0.22, 'sine', 0.085, 0);
+        playGlide(920, 700, 0.16, 'triangle', 0.065, 0.21);
+        break;
+      case '🤔': // Curious "hmm?" rising question
+        playGlide(320, 270, 0.14, 'sine', 0.07, 0);
+        playGlide(270, 440, 0.24, 'sine', 0.075, 0.15);
+        break;
+      case '😤': // Competitive punchy double stomp
+        playGlide(180, 90, 0.14, 'square', 0.05, 0);
+        playNoiseBurst(0.11, 900, 0.055, 0.02);
+        playGlide(210, 95, 0.16, 'sawtooth', 0.055, 0.17);
+        break;
+      case '💀': // Dramatic low "dun-dun-dunnn" tease
+        playTone(196, 0.18, 'sawtooth', 0.045, 0);
+        playTone(185, 0.18, 'sawtooth', 0.045, 0.2);
+        playGlide(175, 110, 0.48, 'sawtooth', 0.055, 0.4);
+        break;
+      case '👏': // 4 crisp applause claps
+        playNoiseBurst(0.08, 1800, 0.095, 0);
+        playNoiseBurst(0.08, 2100, 0.09, 0.12);
+        playNoiseBurst(0.08, 1750, 0.095, 0.24);
+        playNoiseBurst(0.11, 2000, 0.095, 0.36);
+        break;
+      case '🫡': // Crisp regal two-note salute
+        playTone(392, 0.14, 'triangle', 0.08, 0);
+        playTone(523, 0.32, 'triangle', 0.09, 0.14);
+        break;
+      case '🤝': // Warm friendly chime
+        playTone(440, 0.22, 'sine', 0.075, 0);
+        playTone(554, 0.24, 'sine', 0.07, 0.1);
+        playTone(659, 0.32, 'sine', 0.07, 0.2);
+        break;
+      case '🏆': // Victory 4-note fanfare
+        playTone(523, 0.12, 'triangle', 0.085, 0);
+        playTone(659, 0.12, 'triangle', 0.085, 0.11);
+        playTone(784, 0.14, 'triangle', 0.09, 0.22);
+        playTone(1047, 0.42, 'triangle', 0.1, 0.35);
+        break;
+      default:
+        playTone(580, 0.08, 'triangle', 0.06, 0);
+        playTone(760, 0.12, 'triangle', 0.06, 0.06);
+    }
+  }
+
   function sendEmojiReaction(emoji) {
-    playTone(580, 0.08, 'triangle', 0.06, 0);
-    playTone(760, 0.12, 'triangle', 0.06, 0.06);
+    playEmojiSound(emoji);
     showEmojiBubble('bottom', emoji);
     if (appState.mode === 'online' && appState.onlineConnected && appState.online) {
       appState.online.sendEmoji(emoji);
@@ -943,8 +1056,7 @@
       },
       onRemoteEmoji: (emoji, fromId) => {
         showEmojiBubble('top', emoji);
-        playTone(520, 0.09, 'sine', 0.07, 0);
-        playTone(680, 0.14, 'triangle', 0.07, 0.08);
+        playEmojiSound(emoji);
         if (fromId) showToast(`Friend ${fromId}: ${emoji}`);
       },
       onOpponentDisconnected: () => {
