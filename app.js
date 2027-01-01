@@ -1379,6 +1379,15 @@
       }
     });
 
+    // Notify opponent immediately when tab/app is closed or refreshed
+    const notifyLeave = () => {
+      if (appState.mode === 'online' && appState.onlineConnected && appState.online) {
+        appState.online.leaveMatch();
+      }
+    };
+    window.addEventListener('pagehide', notifyLeave);
+    window.addEventListener('beforeunload', notifyLeave);
+
     // Lock zoom ONLY on the 3D board container itself — NEVER block Home page scrolling!
     const boardEl = els.board3dContainer;
     if (boardEl) {

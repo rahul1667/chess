@@ -21,6 +21,77 @@
       this.pendingIncoming = null; // { conn, fromId, timeControlSec }
       this.pendingOutgoing = null; // { targetId, timeControlSec }
       this.isHost = false;
+      this.heartbeatTimer = null;
+      this.lastSeenAt = 0;
+      this.iceDisconnectTimer = null;
+    }
+
+    startHeartbeat() {
+      this.stopHeartbeat();
+      this.lastSeenAt = Date.now();
+      this.heartbeatTimer = setInterval(() => {
+        if (this.status !== 'connected' || !this.conn) {
+          this.stopHeartbeat();
+          return;
+        }
+        // If no data / pong received for 7s, opponent lost connection!
+        if (Date.now() - this.lastSeenAt > 7000) {
+          this.triggerDisconnect();
+          return;
+        }
+        this.sendRaw({ type: 'PING', ts: Date.now() });
+      }, 2200);
+    }
+
+    stopHeartbeat() {
+      if (this.heartbeatTimer) {
+        clearInterval(this.heartbeatTimer);
+        this.heartbeatTimer = null;
+      }
+      if (this.iceDisconnectTimer) {
+        clearTimeout(this.iceDisconnectTimer);
+        this.iceDisconnectTimer = null;
+      }
+    }
+
+    watchPeerConnection(conn) {
+      const pc = conn && conn.peerConnection;
+      if (!pc) return;
+      const checkState = () => {
+        if (this.conn !== conn || this.status !== 'connected') return;
+        const ice = pc.iceConnectionState;
+        const state = pc.connectionState;
+        if (ice === 'failed' || ice === 'closed' || state === 'failed' || state === 'closed') {
+          this.triggerDisconnect();
+        } else if (ice === 'disconnected' || state === 'disconnected') {
+          if (!this.iceDisconnectTimer) {
+            this.iceDisconnectTimer = setTimeout(() => {
+              if (this.conn === conn && this.status === 'connected') {
+                const curIce = pc.iceConnectionState;
+                const curState = pc.connectionState;
+                if (curIce === 'disconnected' || curIce === 'failed' || curIce === 'closed' || curState === 'disconnected' || curState === 'failed' || curState === 'closed') {
+                  this.triggerDisconnect();
+                }
+              }
+            }, 3000);
+          }
+        } else if (ice === 'connected' || ice === 'completed' || state === 'connected') {
+          if (this.iceDisconnectTimer) {
+            clearTimeout(this.iceDisconnectTimer);
+            this.iceDisconnectTimer = null;
+          }
+          this.lastSeenAt = Date.now();
+        }
+      };
+      pc.addEventListener?.('iceconnectionstatechange', checkState);
+      pc.addEventListener?.('connectionstatechange', checkState);
+    }
+
+    triggerDisconnect() {
+      if (this.status !== 'connected') return;
+      this.stopHeartbeat();
+      this.closeActiveMatch(true);
+      this.setStatus(this.peer && !this.peer.destroyed ? 'ready' : 'idle', 'Online & ready');
     }
 
     isLibraryLoaded() {
@@ -218,6 +289,8 @@
       });
 
       this.setStatus('connected', `Playing with ${fromId}`);
+      this.watchPeerConnection(conn);
+      this.startHeartbeat();
       const info = { color: 'b', opponentId: fromId, timeControlSec };
       this.cb.onMatchStart?.(info);
       return info;
@@ -236,7 +309,15 @@
 
     handleData(data, conn) {
       if (!data || typeof data !== 'object') return;
+      if (this.conn === conn) {
+        this.lastSeenAt = Date.now();
+      }
       switch (data.type) {
+        case 'PING':
+          this.sendRaw({ type: 'PONG', ts: data.ts || Date.now() });
+          break;
+        case 'PONG':
+          break;
         case 'CANCEL':
           if (this.pendingIncoming && this.pendingIncoming.conn === conn) {
             this.pendingIncoming = null;
@@ -262,6 +343,8 @@
           this.isHost = true;
           this.remoteId = data.fromId || this.remoteId;
           this.setStatus('connected', `Playing with ${this.remoteId}`);
+          this.watchPeerConnection(conn);
+          this.startHeartbeat();
           this.cb.onMatchStart?.({
             color: 'w',
             opponentId: this.remoteId,
@@ -285,7 +368,9 @@
           if (data.emoji) this.cb.onRemoteEmoji?.(String(data.emoji).slice(0, 8), data.fromId || this.remoteId);
           break;
         case 'LEAVE':
+          this.stopHeartbeat();
           this.closeActiveMatch(true);
+          this.setStatus(this.peer && !this.peer.destroyed ? 'ready' : 'idle', 'Online & ready');
           break;
       }
     }
@@ -293,6 +378,7 @@
     handleConnectionClosed(conn) {
       if (this.conn !== conn) return;
       const wasPlaying = this.status === 'connected';
+      this.stopHeartbeat();
       this.conn = null;
       this.remoteId = null;
       this.pendingOutgoing = null;
@@ -343,6 +429,7 @@
     }
 
     closeActiveMatch(notifyDisconnect = false) {
+      this.stopHeartbeat();
       if (this.conn) {
         const old = this.conn;
         this.conn = null;
