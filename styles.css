@@ -2224,3 +2224,49 @@ body.screen-game .page-game {
 .emoji-pick:active {
   transform: scale(0.95);
 }
+
+/* Progressive Locked AI Levels (1-6) */
+.lvl-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.lvl-check {
+  color: var(--success);
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
+.level-card.locked {
+  opacity: 0.56;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.level-card.locked:hover {
+  transform: none;
+  border-color: var(--border);
+}
+
+.level-card.locked-shake {
+  animation: invalidShake 0.34s ease;
+}
+
+.unlock-banner {
+  margin: 0 0 10px !important;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(84, 184, 120, 0.16);
+  border: 1px solid rgba(84, 184, 120, 0.45);
+  color: #84E4A6 !important;
+  font-weight: 700;
+  font-size: 0.88rem !important;
+}
+
+@media (max-width: 900px) {
+  .level-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}

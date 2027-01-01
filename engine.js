@@ -727,29 +727,131 @@
     }
   }
 
+  // Quiescence search (captures only) for Level 6 Grandmaster strength without horizon blunders
+  function quiescence(state, alpha, beta, maximizing, qDepth = 2) {
+    const standPat = evaluateBoard(state);
+    if (qDepth === 0) return standPat;
+
+    if (maximizing) {
+      if (standPat >= beta) return beta;
+      if (alpha < standPat) alpha = standPat;
+      const captures = getLegalMoves(state).filter((m) => m.captured || m.promotion);
+      captures.sort((a, b) => moveOrderScore(b) - moveOrderScore(a));
+      for (const m of captures) {
+        const snap = applyMoveRaw(state, m);
+        const score = quiescence(state, alpha, beta, false, qDepth - 1);
+        undoMoveRaw(state, m, snap);
+        if (score >= beta) return beta;
+        if (score > alpha) alpha = score;
+      }
+      return alpha;
+    } else {
+      if (standPat <= alpha) return alpha;
+      if (beta > standPat) beta = standPat;
+      const captures = getLegalMoves(state).filter((m) => m.captured || m.promotion);
+      captures.sort((a, b) => moveOrderScore(b) - moveOrderScore(a));
+      for (const m of captures) {
+        const snap = applyMoveRaw(state, m);
+        const score = quiescence(state, alpha, beta, true, qDepth - 1);
+        undoMoveRaw(state, m, snap);
+        if (score <= alpha) return alpha;
+        if (score < beta) beta = score;
+      }
+      return beta;
+    }
+  }
+
+  function minimaxAdvanced(state, depth, alpha, beta, maximizing, useQuiescence) {
+    const legal = getLegalMoves(state);
+    if (legal.length === 0) {
+      if (isInCheck(state, state.turn)) {
+        return maximizing ? -100000 - depth : 100000 + depth;
+      }
+      return 0;
+    }
+    if (depth === 0) {
+      return useQuiescence
+        ? quiescence(state, alpha, beta, maximizing, 2)
+        : evaluateBoard(state);
+    }
+
+    legal.sort((a, b) => moveOrderScore(b) - moveOrderScore(a));
+
+    if (maximizing) {
+      let best = -Infinity;
+      for (const m of legal) {
+        const snap = applyMoveRaw(state, m);
+        const val = minimaxAdvanced(state, depth - 1, alpha, beta, false, useQuiescence);
+        undoMoveRaw(state, m, snap);
+        if (val > best) best = val;
+        if (best > alpha) alpha = best;
+        if (beta <= alpha) break;
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for (const m of legal) {
+        const snap = applyMoveRaw(state, m);
+        const val = minimaxAdvanced(state, depth - 1, alpha, beta, true, useQuiescence);
+        undoMoveRaw(state, m, snap);
+        if (val < best) best = val;
+        if (best < beta) beta = best;
+        if (beta <= alpha) break;
+      }
+      return best;
+    }
+  }
+
   function getBestMove(state, level = 'medium') {
     const sim = cloneState(state);
     const legal = getLegalMoves(sim);
     if (legal.length === 0) return null;
 
-    if (level === 'easy') {
+    // Normalize numeric (1..6) or legacy string ('easy'|'medium'|'hard') levels
+    let lvl = 3;
+    if (typeof level === 'number') {
+      lvl = Math.max(1, Math.min(6, Math.round(level)));
+    } else if (level === 'easy') lvl = 1;
+    else if (level === 'medium') lvl = 4;
+    else if (level === 'hard') lvl = 5;
+
+    // Level 1: Novice (relaxed random + light capture bias)
+    if (lvl === 1) {
       const captures = legal.filter((m) => m.captured);
-      if (captures.length > 0 && Math.random() < 0.55) {
+      if (captures.length > 0 && Math.random() < 0.45) {
         return captures[Math.floor(Math.random() * captures.length)];
       }
       return legal[Math.floor(Math.random() * legal.length)];
     }
 
-    const depth = level === 'hard' ? 3 : 2;
     const maximizing = sim.turn === WHITE;
     legal.sort((a, b) => moveOrderScore(b) - moveOrderScore(a));
+
+    // Level 2: Apprentice (1-ply greedy eval with gentle randomness)
+    if (lvl === 2) {
+      const scored = legal.map((m) => {
+        const snap = applyMoveRaw(sim, m);
+        const val = evaluateBoard(sim) + (Math.random() - 0.5) * 180;
+        undoMoveRaw(sim, m, snap);
+        return { m, val };
+      });
+      scored.sort((a, b) => (maximizing ? b.val - a.val : a.val - b.val));
+      const pool = scored.slice(0, Math.min(3, scored.length));
+      return pool[Math.floor(Math.random() * pool.length)].m;
+    }
+
+    // Levels 3–6: Escalating alpha-beta search depth, precision & quiescence
+    const depth = lvl <= 4 ? 2 : 3;
+    const noiseAmp = lvl === 3 ? 85 : lvl === 4 ? 12 : lvl === 5 ? 4 : 0;
+    const useQuiescence = lvl === 6;
 
     let bestScore = maximizing ? -Infinity : Infinity;
     let bestMoves = [];
 
     for (const m of legal) {
       const snap = applyMoveRaw(sim, m);
-      const score = minimax(sim, depth - 1, -Infinity, Infinity, !maximizing);
+      const rawScore = minimaxAdvanced(sim, depth - 1, -Infinity, Infinity, !maximizing, useQuiescence);
+      const score = rawScore + (noiseAmp > 0 ? (Math.random() - 0.5) * noiseAmp : 0);
       undoMoveRaw(sim, m, snap);
 
       if (maximizing) {

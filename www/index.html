@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2.0.12" />
+  <link rel="stylesheet" href="styles.css?v=2.1.0" />
 </head>
 <body class="theme-wood screen-home">
   <!-- ================= PAGE 1: HOME LOBBY ================= -->
@@ -80,10 +80,10 @@
         <button type="button" class="mode-card" id="pickAiCard" data-select="ai">
           <div class="mode-card-top">
             <div class="mode-icon gold">🤖</div>
-            <span class="mode-chip">3 Levels</span>
+            <span class="mode-chip">6 Levels</span>
           </div>
           <h2>vs Computer</h2>
-          <p>Sharpen your strategy against Easy, Medium, or Hard AI opponents anytime offline.</p>
+          <p>Win Level 1 to unlock Level 2, 3, 4, 5 &amp; 6 — progress stays unlocked forever!</p>
           <span class="mode-cta">Choose Level →</span>
         </button>
 
@@ -117,28 +117,12 @@
           <div class="setup-head">
             <div>
               <h3>Computer Match Setup</h3>
-              <p>Pick AI strength and your side before starting.</p>
+              <p>Beat each level once to permanently unlock the next harder level!</p>
             </div>
             <button type="button" class="modal-close-btn" data-close-setup="1" aria-label="Close setup">×</button>
           </div>
 
-          <div class="level-grid" role="group" aria-label="AI Difficulty">
-            <button type="button" class="level-card" data-level="easy">
-              <span class="lvl-badge easy">Beginner</span>
-              <strong>Easy</strong>
-              <small>Relaxed &amp; friendly</small>
-            </button>
-            <button type="button" class="level-card active" data-level="medium">
-              <span class="lvl-badge med">Balanced</span>
-              <strong>Medium</strong>
-              <small>Smart tactical play</small>
-            </button>
-            <button type="button" class="level-card" data-level="hard">
-              <span class="lvl-badge hard">Strong</span>
-              <strong>Hard</strong>
-              <small>Deep search AI</small>
-            </button>
-          </div>
+          <div class="level-grid" id="levelGrid" role="group" aria-label="AI Difficulty Levels"></div>
 
           <div class="setup-row">
             <div class="setup-label">Play as</div>
@@ -408,11 +392,25 @@
       <div class="gameover-icon" id="gameOverIcon">🏆</div>
       <h2 id="gameOverTitle">Checkmate!</h2>
       <p id="gameOverSub">White wins the game.</p>
+      <p class="unlock-banner" id="unlockBanner" hidden></p>
       <p class="gameover-timing" id="gameOverTiming"></p>
       <div class="gameover-actions">
         <button type="button" class="btn btn-primary" id="playAgainBtn">Play Again</button>
         <button type="button" class="btn btn-secondary" id="gameOverHomeBtn">Home</button>
         <button type="button" class="btn btn-secondary" id="closeGameOverBtn">Inspect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Opponent Disconnected -> Continue with Computer Modal -->
+  <div class="modal-backdrop" id="disconnectModal" role="dialog" aria-modal="true" aria-labelledby="disconnectTitle">
+    <div class="modal-card gameover-card">
+      <div class="gameover-icon">📡</div>
+      <h2 id="disconnectTitle">Opponent Disconnected</h2>
+      <p id="disconnectText">Your friend left or lost connection. Continue this exact match against the Computer?</p>
+      <div class="gameover-actions">
+        <button type="button" class="btn btn-primary" id="continueWithAiBtn">Continue with Computer →</button>
+        <button type="button" class="btn btn-secondary" id="disconnectHomeBtn">Back to Home</button>
       </div>
     </div>
   </div>
@@ -434,11 +432,11 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="engine.js?v=2.0.12"></script>
-  <script src="pieces.js?v=2.0.12"></script>
-  <script src="board3d.js?v=2.0.12"></script>
-  <script src="online.js?v=2.0.12"></script>
-  <script src="app.js?v=2.0.12"></script>
+  <script src="engine.js?v=2.1.0"></script>
+  <script src="pieces.js?v=2.1.0"></script>
+  <script src="board3d.js?v=2.1.0"></script>
+  <script src="online.js?v=2.1.0"></script>
+  <script src="app.js?v=2.1.0"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
       window.addEventListener('load', () => {

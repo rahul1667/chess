@@ -8,16 +8,37 @@
   const STORAGE_THEME = 'royalchess_theme_v1';
   const STORAGE_SOUND = 'royalchess_sound_v1';
   const STORAGE_GUIDES = 'royalchess_move_guides_v1';
+  const STORAGE_UNLOCKED_LVL = 'royalchess_ai_unlocked_v1';
+
+  const AI_LEVELS = [
+    { id: 1, title: 'Level 1', tag: 'Novice', desc: 'Friendly starter AI', cls: 'easy' },
+    { id: 2, title: 'Level 2', tag: 'Apprentice', desc: 'Guards & captures well', cls: 'easy' },
+    { id: 3, title: 'Level 3', tag: 'Tactician', desc: 'Plans 2 moves ahead', cls: 'med' },
+    { id: 4, title: 'Level 4', tag: 'Club Player', desc: 'Sharp positional play', cls: 'med' },
+    { id: 5, title: 'Level 5', tag: 'Master', desc: 'Deep 3-ply search AI', cls: 'hard' },
+    { id: 6, title: 'Level 6', tag: 'Grandmaster', desc: 'Tactical quiescence AI', cls: 'hard' },
+  ];
+
+  function loadUnlockedLevel() {
+    try {
+      const n = parseInt(localStorage.getItem(STORAGE_UNLOCKED_LVL) || '1', 10);
+      return Number.isFinite(n) ? Math.max(1, Math.min(AI_LEVELS.length, n)) : 1;
+    } catch {
+      return 1;
+    }
+  }
 
   const appState = {
     screen: 'home', // 'home' | 'game'
     selectedLobbyMode: null,
-    lobbyAiLevel: 'medium',
+    unlockedLevel: loadUnlockedLevel(),
+    lobbyAiLevel: 1,
     lobbyAiSide: 'w',
 
     game: E.createInitialState(),
     mode: 'ai', // 'ai' | 'pvp' | 'online'
-    difficulty: 'medium',
+    difficulty: 1,
+    newlyUnlockedLevel: null,
     playerSide: E.WHITE,
     flipped: false,
     selected: null,
@@ -65,6 +86,7 @@
     setupAi: document.getElementById('setupAi'),
     setupPvp: document.getElementById('setupPvp'),
     setupOnline: document.getElementById('setupOnline'),
+    levelGrid: document.getElementById('levelGrid'),
     startAiGameBtn: document.getElementById('startAiGameBtn'),
     startPvpGameBtn: document.getElementById('startPvpGameBtn'),
     onlineStatusDot: document.getElementById('onlineStatusDot'),
@@ -128,10 +150,15 @@
     gameOverIcon: document.getElementById('gameOverIcon'),
     gameOverTitle: document.getElementById('gameOverTitle'),
     gameOverSub: document.getElementById('gameOverSub'),
+    unlockBanner: document.getElementById('unlockBanner'),
     gameOverTiming: document.getElementById('gameOverTiming'),
     playAgainBtn: document.getElementById('playAgainBtn'),
     gameOverHomeBtn: document.getElementById('gameOverHomeBtn'),
     closeGameOverBtn: document.getElementById('closeGameOverBtn'),
+    disconnectModal: document.getElementById('disconnectModal'),
+    disconnectText: document.getElementById('disconnectText'),
+    continueWithAiBtn: document.getElementById('continueWithAiBtn'),
+    disconnectHomeBtn: document.getElementById('disconnectHomeBtn'),
     challengeModal: document.getElementById('challengeModal'),
     challengeText: document.getElementById('challengeText'),
     acceptChallengeBtn: document.getElementById('acceptChallengeBtn'),
@@ -466,8 +493,10 @@
     els.gameOverModal.classList.remove('open');
     els.promoModal.classList.remove('open');
     els.movesModal.classList.remove('open');
+    els.disconnectModal?.classList.remove('open');
     document.body.classList.remove('screen-game');
     document.body.classList.add('screen-home');
+    renderLevelGrid();
     renderStats();
   }
 
@@ -502,6 +531,9 @@
     els.setupAi.hidden = mode !== 'ai';
     els.setupPvp.hidden = mode !== 'pvp';
     els.setupOnline.hidden = mode !== 'online';
+    if (mode === 'ai') {
+      renderLevelGrid();
+    }
     if (mode === 'online') {
       initOnlineClient();
       if (appState.online) appState.online.connect(false);
@@ -579,7 +611,67 @@
   }
 
   function getDiffLabel(diff) {
-    return diff === 'easy' ? 'Easy' : diff === 'hard' ? 'Hard' : 'Medium';
+    const n = typeof diff === 'number' ? diff : (diff === 'easy' ? 1 : diff === 'hard' ? 5 : 4);
+    const meta = AI_LEVELS.find((l) => l.id === n);
+    return meta ? `${meta.title} (${meta.tag})` : `Level ${n}`;
+  }
+
+  function renderLevelGrid() {
+    if (!els.levelGrid) return;
+    if (appState.lobbyAiLevel > appState.unlockedLevel) {
+      appState.lobbyAiLevel = appState.unlockedLevel;
+    }
+    els.levelGrid.innerHTML = AI_LEVELS.map((lvl) => {
+      const unlocked = lvl.id <= appState.unlockedLevel;
+      const active = unlocked && appState.lobbyAiLevel === lvl.id;
+      const beatPrev = lvl.id - 1;
+      return `
+        <button type="button" class="level-card ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}" data-level-id="${lvl.id}" ${unlocked ? '' : 'aria-disabled="true"'}>
+          <div class="lvl-top-row">
+            <span class="lvl-badge ${lvl.cls}">${unlocked ? lvl.tag : '🔒 Locked'}</span>
+            ${unlocked && lvl.id < appState.unlockedLevel ? '<span class="lvl-check">✓</span>' : ''}
+          </div>
+          <strong>${lvl.title}</strong>
+          <small>${unlocked ? lvl.desc : `Win Level ${beatPrev} to unlock`}</small>
+        </button>
+      `;
+    }).join('');
+
+    els.levelGrid.querySelectorAll('[data-level-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.dataset.levelId);
+        if (id > appState.unlockedLevel) {
+          playErrorSound();
+          btn.classList.remove('locked-shake');
+          void btn.offsetWidth;
+          btn.classList.add('locked-shake');
+          showToast(`🔒 Win Level ${id - 1} first to unlock Level ${id}!`);
+          return;
+        }
+        appState.lobbyAiLevel = id;
+        renderLevelGrid();
+      });
+    });
+
+    els.startAiGameBtn.textContent = `Start Level ${appState.lobbyAiLevel} Match →`;
+  }
+
+  function continueOnlineMatchWithComputer() {
+    els.disconnectModal?.classList.remove('open');
+    const fallbackLevel = Math.min(appState.unlockedLevel, 3);
+    appState.mode = 'ai';
+    appState.onlineConnected = false;
+    appState.playerSide = appState.onlineColor || E.WHITE;
+    appState.difficulty = fallbackLevel;
+    appState.onlineOpponentId = null;
+    appState.aiThinking = false;
+    updateGameControlsUI();
+    renderAll(false);
+    startClockIfNeeded();
+    showToast(`Continuing vs Computer (${getDiffLabel(fallbackLevel)})!`);
+    if (!isGameEffectivelyOver() && appState.game.turn !== appState.playerSide) {
+      scheduleAiMove();
+    }
   }
 
   function updateGameControlsUI() {
@@ -606,6 +698,7 @@
     appState.pendingPromotion = null;
     appState.gameOverShown = false;
     appState.resignedWinner = null;
+    appState.newlyUnlockedLevel = null;
     appState.spentMs = { w: 0, b: 0 };
     appState.moveTimesMs = [];
     appState.turnStartedAt = Date.now();
@@ -634,7 +727,7 @@
     renderPlayerBars();
     renderStatus();
 
-    const delay = appState.difficulty === 'easy' ? 320 : appState.difficulty === 'medium' ? 420 : 520;
+    const delay = appState.difficulty <= 2 ? 320 : appState.difficulty <= 4 ? 420 : 520;
     clearTimeout(appState.aiTimer);
     appState.aiTimer = setTimeout(() => {
       appState.aiThinking = false;
@@ -841,11 +934,25 @@
     }
 
     const myColor = appState.mode === 'online' ? appState.onlineColor : appState.playerSide;
+    appState.newlyUnlockedLevel = null;
     if (reason !== 'disconnect') {
       if (appState.mode === 'ai' || appState.mode === 'online') {
         if (!winner) appState.stats.draws++;
-        else if (winner === myColor) appState.stats.wins++;
-        else appState.stats.losses++;
+        else if (winner === myColor) {
+          appState.stats.wins++;
+          // Permanently unlock the next AI level on win (never locks again!)
+          if (appState.mode === 'ai' && typeof appState.difficulty === 'number') {
+            const nextLvl = appState.difficulty + 1;
+            if (nextLvl <= AI_LEVELS.length && nextLvl > appState.unlockedLevel) {
+              appState.unlockedLevel = nextLvl;
+              appState.lobbyAiLevel = nextLvl;
+              appState.newlyUnlockedLevel = nextLvl;
+              try { localStorage.setItem(STORAGE_UNLOCKED_LVL, String(nextLvl)); } catch {}
+              renderLevelGrid();
+              playEmojiSound('🏆');
+            }
+          }
+        } else appState.stats.losses++;
       } else {
         if (!winner) appState.stats.draws++;
         else appState.stats.wins++;
@@ -858,8 +965,24 @@
     els.gameOverIcon.textContent = icon;
     els.gameOverTitle.textContent = title;
     els.gameOverSub.textContent = sub;
+
+    if (els.unlockBanner) {
+      if (appState.newlyUnlockedLevel) {
+        els.unlockBanner.hidden = false;
+        els.unlockBanner.textContent = `🎉 Level ${appState.newlyUnlockedLevel} Unlocked Forever!`;
+      } else {
+        els.unlockBanner.hidden = true;
+      }
+    }
+
     els.gameOverTiming.textContent = getTimingSummaryText();
-    els.playAgainBtn.textContent = appState.mode === 'online' && appState.onlineConnected ? 'Request Rematch' : 'Play Again';
+    if (appState.mode === 'online' && appState.onlineConnected) {
+      els.playAgainBtn.textContent = 'Request Rematch';
+    } else if (appState.newlyUnlockedLevel) {
+      els.playAgainBtn.textContent = `Play Level ${appState.newlyUnlockedLevel} →`;
+    } else {
+      els.playAgainBtn.textContent = 'Play Again';
+    }
     els.gameOverModal.classList.add('open');
   }
 
@@ -1062,11 +1185,18 @@
       onOpponentDisconnected: () => {
         if (!appState.onlineConnected) return;
         appState.onlineConnected = false;
-        stopClock();
         updateGameControlsUI();
         renderAll(false);
-        showToast('Friend disconnected.');
-        if (!appState.gameOverShown) showGameOverModal('disconnect', null);
+        if (!isGameEffectivelyOver() && !appState.gameOverShown) {
+          stopClock();
+          if (els.disconnectText) {
+            els.disconnectText.textContent = `Friend ${appState.onlineOpponentId || ''} disconnected. Continue this exact match against the Computer?`;
+          }
+          els.disconnectModal?.classList.add('open');
+          showToast('Opponent disconnected — continue with Computer!');
+        } else {
+          showToast('Friend left the match.');
+        }
       },
     });
   }
@@ -1098,13 +1228,6 @@
       btn.addEventListener('click', () => selectLobbyMode(null));
     });
 
-    document.querySelectorAll('[data-level]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        appState.lobbyAiLevel = btn.dataset.level;
-        document.querySelectorAll('[data-level]').forEach((b) => b.classList.toggle('active', b === btn));
-      });
-    });
-
     document.querySelectorAll('[data-side]').forEach((btn) => {
       btn.addEventListener('click', () => {
         appState.lobbyAiSide = btn.dataset.side;
@@ -1113,12 +1236,21 @@
     });
 
     els.startAiGameBtn.addEventListener('click', () => {
+      if (appState.lobbyAiLevel > appState.unlockedLevel) {
+        appState.lobbyAiLevel = appState.unlockedLevel;
+      }
       appState.mode = 'ai';
       appState.difficulty = appState.lobbyAiLevel;
       appState.playerSide = appState.lobbyAiSide === 'random'
         ? (Math.random() < 0.5 ? E.WHITE : E.BLACK)
         : appState.lobbyAiSide;
       startNewGame();
+    });
+
+    els.continueWithAiBtn?.addEventListener('click', continueOnlineMatchWithComputer);
+    els.disconnectHomeBtn?.addEventListener('click', () => {
+      els.disconnectModal?.classList.remove('open');
+      showHome();
     });
 
     els.startPvpGameBtn.addEventListener('click', () => {
@@ -1219,6 +1351,9 @@
         }
         return;
       }
+      if (appState.mode === 'ai' && appState.newlyUnlockedLevel) {
+        appState.difficulty = appState.newlyUnlockedLevel;
+      }
       startNewGame();
     });
 
@@ -1269,6 +1404,7 @@
     });
     applyTheme(appState.theme);
     applyMoveGuidesUI();
+    renderLevelGrid();
     renderStats();
     bindEvents();
   }
