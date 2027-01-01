@@ -2429,3 +2429,299 @@ body.screen-game .page-game {
     height: 46px;
   }
 }
+
+/* User Profile Pill, Profile Modal & Saved Friends List (v2.3.0) */
+.profile-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text);
+  max-width: 150px;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.profile-pill:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.profile-pill-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  border: 1px solid rgba(221, 167, 77, 0.4);
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+.profile-pill-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.friends-section {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.friends-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.friends-head h4 {
+  margin: 0;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+}
+
+.friends-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 185px;
+  overflow-y: auto;
+}
+
+.friends-empty {
+  font-size: 0.8rem;
+  color: var(--text-subtle);
+  text-align: center;
+  padding: 12px 8px;
+  background: #171310;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+.friend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #171310;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+
+.friend-meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.friend-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+  flex-shrink: 0;
+}
+
+.friend-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.friend-id-sub {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--accent);
+}
+
+.friend-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.friend-remove-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-subtle);
+  font-size: 1rem;
+  display: grid;
+  place-items: center;
+}
+
+.friend-remove-btn:hover {
+  color: #FF9C99;
+  border-color: var(--danger);
+}
+
+.add-friend-form {
+  display: grid;
+  grid-template-columns: 1fr 112px auto;
+  gap: 8px;
+}
+
+.add-friend-form input,
+.profile-form input[type="text"] {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: #171310;
+  color: var(--text);
+  font-size: 0.84rem;
+  outline: none;
+}
+
+.add-friend-form input:focus,
+.profile-form input[type="text"]:focus {
+  border-color: var(--accent);
+}
+
+/* Profile Modal */
+.profile-modal-card {
+  text-align: left;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.profile-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #171310;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.profile-avatar-preview {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent);
+  display: grid;
+  place-items: center;
+  font-size: 1.8rem;
+  flex-shrink: 0;
+}
+
+.profile-id-big {
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.profile-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.avatar-picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.avatar-opt {
+  aspect-ratio: 1 / 1;
+  border-radius: 11px;
+  border: 1.5px solid var(--border);
+  background: #171310;
+  font-size: 1.35rem;
+  display: grid;
+  place-items: center;
+}
+
+.avatar-opt.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.profile-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  background: #171310;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 6px;
+  text-align: center;
+}
+
+.pstat span {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.pstat small {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.profile-level-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  padding: 6px 10px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(221, 167, 77, 0.25);
+  border-radius: 9px;
+}
+
+.profile-level-row strong {
+  color: var(--accent);
+}
+
+@media (max-width: 540px) {
+  .add-friend-form {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-pill {
+    max-width: 115px;
+    padding: 4px 9px 4px 4px;
+    font-size: 0.76rem;
+  }
+}

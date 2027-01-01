@@ -9,6 +9,48 @@
   const STORAGE_SOUND = 'royalchess_sound_v1';
   const STORAGE_GUIDES = 'royalchess_move_guides_v1';
   const STORAGE_UNLOCKED_LVL = 'royalchess_ai_unlocked_v1';
+  const STORAGE_PROFILE = 'royalchess_profile_v1';
+  const STORAGE_FRIENDS = 'royalchess_friends_v1';
+
+  function loadProfile() {
+    try {
+      const raw = localStorage.getItem(STORAGE_PROFILE);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && typeof p === 'object') {
+          return {
+            name: String(p.name || 'Player').slice(0, 20),
+            avatar: String(p.avatar || '♔').slice(0, 4),
+            id: /^\d{6}$/.test(String(p.id || '')) ? String(p.id) : null,
+          };
+        }
+      }
+    } catch {}
+    return { name: 'Player', avatar: '♔', id: null };
+  }
+
+  function saveProfileData() {
+    try { localStorage.setItem(STORAGE_PROFILE, JSON.stringify(appState.profile)); } catch {}
+  }
+
+  function loadFriends() {
+    try {
+      const raw = localStorage.getItem(STORAGE_FRIENDS);
+      if (raw) {
+        const list = JSON.parse(raw);
+        if (Array.isArray(list)) return list;
+      }
+    } catch {}
+    return [];
+  }
+
+  function saveFriendsData() {
+    try { localStorage.setItem(STORAGE_FRIENDS, JSON.stringify(appState.friends)); } catch {}
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
 
   const AI_LEVELS = [
     { id: 1, title: 'Level 1', tag: 'Novice', desc: 'Friendly starter AI', cls: 'easy' },
@@ -60,9 +102,14 @@
     online: null,
     onlineColor: null,
     onlineOpponentId: null,
+    onlineOpponentProfile: null,
     onlineConnected: false,
     rematchRequestedByMe: false,
     rematchRequestedByPeer: false,
+
+    profile: loadProfile(),
+    friends: loadFriends(),
+    editingAvatar: '♔',
 
     soundOn: localStorage.getItem(STORAGE_SOUND) !== '0',
     theme: localStorage.getItem(STORAGE_THEME) || 'wood',
@@ -76,6 +123,26 @@
 
   const els = {
     homeSoundBtn: document.getElementById('homeSoundBtn'),
+    openProfileBtn: document.getElementById('openProfileBtn'),
+    homeProfileAvatar: document.getElementById('homeProfileAvatar'),
+    homeProfileName: document.getElementById('homeProfileName'),
+    profileModal: document.getElementById('profileModal'),
+    closeProfileModalBtn: document.getElementById('closeProfileModalBtn'),
+    profileForm: document.getElementById('profileForm'),
+    profileAvatarPreview: document.getElementById('profileAvatarPreview'),
+    profileIdDisplay: document.getElementById('profileIdDisplay'),
+    profileNameInput: document.getElementById('profileNameInput'),
+    avatarPicker: document.getElementById('avatarPicker'),
+    pStatWins: document.getElementById('pStatWins'),
+    pStatDraws: document.getElementById('pStatDraws'),
+    pStatLosses: document.getElementById('pStatLosses'),
+    pStatWinRate: document.getElementById('pStatWinRate'),
+    pStatLevel: document.getElementById('pStatLevel'),
+    friendsList: document.getElementById('friendsList'),
+    friendsCountLabel: document.getElementById('friendsCountLabel'),
+    addFriendForm: document.getElementById('addFriendForm'),
+    newFriendName: document.getElementById('newFriendName'),
+    newFriendId: document.getElementById('newFriendId'),
     homeStatWins: document.getElementById('homeStatWins'),
     homeStatDraws: document.getElementById('homeStatDraws'),
     homeStatLosses: document.getElementById('homeStatLosses'),
@@ -1049,14 +1116,30 @@
       if (appState.mode === 'pvp') return `Player (${sideLabel})`;
       if (appState.mode === 'online') {
         if (!appState.onlineConnected) return `Friend (${sideLabel})`;
-        return color === appState.onlineColor ? `You (${sideLabel})` : `Friend ${appState.onlineOpponentId || ''} (${sideLabel})`;
+        if (color === appState.onlineColor) return `${appState.profile.name || 'You'} (${sideLabel})`;
+        const saved = appState.friends.find((f) => f.id === appState.onlineOpponentId);
+        const oppName = saved?.name || appState.onlineOpponentProfile?.name || `Friend ${appState.onlineOpponentId || ''}`.trim();
+        return `${oppName} (${sideLabel})`;
       }
-      return color === appState.playerSide ? `You (${sideLabel})` : `Computer (${getDiffLabel(appState.difficulty)})`;
+      return color === appState.playerSide
+        ? `${appState.profile.name || 'You'} (${sideLabel})`
+        : `Computer (${getDiffLabel(appState.difficulty)})`;
     };
 
-    els.topAvatar.textContent = topColor === E.WHITE ? '♔' : '♚';
+    const avatarFor = (color) => {
+      if (appState.mode === 'online' && appState.onlineConnected) {
+        if (color === appState.onlineColor) return appState.profile.avatar || (color === E.WHITE ? '♔' : '♚');
+        return appState.onlineOpponentProfile?.avatar || '♟';
+      }
+      if (appState.mode === 'ai' && color === appState.playerSide) {
+        return appState.profile.avatar || (color === E.WHITE ? '♔' : '♚');
+      }
+      return color === E.WHITE ? '♔' : '♚';
+    };
+
+    els.topAvatar.textContent = avatarFor(topColor);
     els.topAvatar.classList.toggle('light', topColor === E.WHITE);
-    els.bottomAvatar.textContent = bottomColor === E.WHITE ? '♔' : '♚';
+    els.bottomAvatar.textContent = avatarFor(bottomColor);
     els.bottomAvatar.classList.toggle('light', bottomColor === E.WHITE);
 
     els.topName.textContent = nameFor(topColor);
@@ -1155,10 +1238,90 @@
     els.homeStatLosses.textContent = l;
   }
 
+  function renderProfileUI() {
+    if (els.homeProfileAvatar) els.homeProfileAvatar.textContent = appState.profile.avatar || '♔';
+    if (els.homeProfileName) els.homeProfileName.textContent = appState.profile.name || 'Player';
+    if (els.profileIdDisplay) els.profileIdDisplay.textContent = appState.profile.id || '------';
+    if (els.myFriendId && appState.profile.id) els.myFriendId.textContent = appState.profile.id;
+    const total = appState.stats.wins + appState.stats.draws + appState.stats.losses;
+    const rate = total > 0 ? Math.round((appState.stats.wins / total) * 100) : 0;
+    if (els.pStatWins) els.pStatWins.textContent = String(appState.stats.wins);
+    if (els.pStatDraws) els.pStatDraws.textContent = String(appState.stats.draws);
+    if (els.pStatLosses) els.pStatLosses.textContent = String(appState.stats.losses);
+    if (els.pStatWinRate) els.pStatWinRate.textContent = `${rate}%`;
+    if (els.pStatLevel) els.pStatLevel.textContent = `Level ${appState.unlockedLevel} / ${AI_LEVELS.length} Unlocked`;
+  }
+
+  function renderFriendsList() {
+    if (!els.friendsList) return;
+    if (els.friendsCountLabel) els.friendsCountLabel.textContent = `${appState.friends.length} saved`;
+    if (appState.friends.length === 0) {
+      els.friendsList.innerHTML = '<div class="friends-empty">Save a regular friend\'s ID below for 1-tap invites!</div>';
+      return;
+    }
+
+    els.friendsList.innerHTML = appState.friends.map((f) => `
+      <div class="friend-row">
+        <div class="friend-meta">
+          <div class="friend-avatar">${escapeHtml(f.avatar || '♟')}</div>
+          <div style="min-width:0;">
+            <div class="friend-name">${escapeHtml(f.name)}</div>
+            <div class="friend-id-sub">ID: ${escapeHtml(f.id)}</div>
+          </div>
+        </div>
+        <div class="friend-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-invite-id="${escapeHtml(f.id)}">⚔️ Invite</button>
+          <button type="button" class="friend-remove-btn" data-remove-id="${escapeHtml(f.id)}" title="Remove friend">×</button>
+        </div>
+      </div>
+    `).join('');
+
+    els.friendsList.querySelectorAll('[data-invite-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const fid = btn.dataset.inviteId;
+        initOnlineClient();
+        if (appState.online) {
+          if (appState.online.status === 'idle') appState.online.connect(false);
+          appState.online.setProfile(appState.profile);
+          els.friendIdInput.value = fid;
+          appState.online.sendRequest(fid, 0);
+        }
+      });
+    });
+
+    els.friendsList.querySelectorAll('[data-remove-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const fid = btn.dataset.removeId;
+        appState.friends = appState.friends.filter((x) => x.id !== fid);
+        saveFriendsData();
+        renderFriendsList();
+        showToast('Friend removed.');
+      });
+    });
+  }
+
+  function openProfileModal() {
+    appState.editingAvatar = appState.profile.avatar || '♔';
+    els.profileNameInput.value = appState.profile.name || 'Player';
+    els.profileAvatarPreview.textContent = appState.editingAvatar;
+    els.avatarPicker?.querySelectorAll('[data-avatar]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.avatar === appState.editingAvatar);
+    });
+    renderProfileUI();
+    els.profileModal?.classList.add('open');
+  }
+
   // ---------- Online Friend ----------
   function initOnlineClient() {
     if (appState.online || typeof window.RoyalChessOnline !== 'function') return;
     appState.online = new window.RoyalChessOnline({
+      preferredId: appState.profile.id,
+      profile: appState.profile,
+      onIdAssigned: (code) => {
+        appState.profile.id = code;
+        saveProfileData();
+        renderProfileUI();
+      },
       onStatus: (status, msg, myId) => {
         els.myFriendId.textContent = myId || '------';
         els.onlineStatusText.textContent = msg || status;
@@ -1169,8 +1332,11 @@
         els.cancelRequestBtn.style.display = requesting ? 'inline-flex' : 'none';
       },
       onError: (msg) => showToast(msg),
-      onIncomingChallenge: ({ fromId }) => {
-        els.challengeText.textContent = `Player ${fromId} wants to play live 3D chess with you!`;
+      onIncomingChallenge: ({ fromId, profile }) => {
+        const saved = appState.friends.find((f) => f.id === fromId);
+        const senderName = saved?.name || profile?.name || `Player ${fromId}`;
+        const senderAv = saved?.avatar || profile?.avatar || '♟';
+        els.challengeText.textContent = `${senderAv} ${senderName} (${fromId}) wants to play live 3D chess with you!`;
         els.challengeModal.classList.add('open');
         playTone(440, 0.14, 'triangle', 0.08, 0);
         playTone(554, 0.18, 'triangle', 0.08, 0.14);
@@ -1180,14 +1346,23 @@
         showToast('Match request cancelled.');
       },
       onDeclined: (fromId) => showToast(`Player ${fromId || 'Friend'} declined the request.`),
-      onMatchStart: ({ color, opponentId }) => {
+      onMatchStart: ({ color, opponentId, opponentProfile }) => {
         appState.mode = 'online';
         appState.onlineConnected = true;
         appState.onlineColor = color;
         appState.onlineOpponentId = opponentId;
+        appState.onlineOpponentProfile = opponentProfile || { name: `Friend ${opponentId}`, avatar: '♟' };
+        // Update saved friend's avatar if they're already in our friends list
+        const saved = appState.friends.find((f) => f.id === opponentId);
+        if (saved && opponentProfile?.avatar) {
+          saved.avatar = opponentProfile.avatar;
+          saveFriendsData();
+          renderFriendsList();
+        }
         els.challengeModal.classList.remove('open');
         startNewGame();
-        showToast(`Live match started! You play ${color === E.WHITE ? 'White' : 'Black'}`);
+        const disp = saved?.name || appState.onlineOpponentProfile.name || opponentId;
+        showToast(`Live match vs ${disp}! You play ${color === E.WHITE ? 'White' : 'Black'}`);
       },
       onRemoteMove: (data) => {
         if (!appState.onlineConnected) return;
@@ -1553,11 +1728,64 @@
         els.movesModal.classList.remove('open');
         els.optionsModal?.classList.remove('open');
         els.emojiModal?.classList.remove('open');
+        els.profileModal?.classList.remove('open');
         if (appState.screen === 'game') render3DBoard(false);
       } else if (appState.screen === 'game' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         handleUndo();
       }
+    });
+
+    // Profile & Saved Friends Events
+    els.openProfileBtn?.addEventListener('click', openProfileModal);
+    els.closeProfileModalBtn?.addEventListener('click', () => els.profileModal?.classList.remove('open'));
+    els.profileModal?.addEventListener('click', (e) => {
+      if (e.target === els.profileModal) els.profileModal.classList.remove('open');
+    });
+    els.avatarPicker?.querySelectorAll('[data-avatar]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        appState.editingAvatar = btn.dataset.avatar;
+        els.profileAvatarPreview.textContent = appState.editingAvatar;
+        els.avatarPicker.querySelectorAll('[data-avatar]').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+    els.profileForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      appState.profile.name = els.profileNameInput.value.trim().slice(0, 20) || 'Player';
+      appState.profile.avatar = appState.editingAvatar || '♔';
+      saveProfileData();
+      appState.online?.setProfile(appState.profile);
+      renderProfileUI();
+      els.profileModal?.classList.remove('open');
+      showToast('Profile saved! ✅');
+    });
+
+    els.newFriendId?.addEventListener('input', () => {
+      els.newFriendId.value = els.newFriendId.value.replace(/\D/g, '').slice(0, 6);
+    });
+    els.addFriendForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = els.newFriendName.value.trim().slice(0, 18);
+      const id = els.newFriendId.value.replace(/\D/g, '').slice(0, 6);
+      if (!name || !/^\d{6}$/.test(id)) {
+        showToast('Enter a valid name and 6-digit ID.');
+        return;
+      }
+      if (id === appState.profile.id) {
+        showToast('You cannot add your own ID.');
+        return;
+      }
+      const existing = appState.friends.find((f) => f.id === id);
+      if (existing) {
+        existing.name = name;
+        showToast(`Updated friend: ${name}`);
+      } else {
+        appState.friends.unshift({ id, name, avatar: '♟' });
+        showToast(`Saved friend: ${name}!`);
+      }
+      saveFriendsData();
+      renderFriendsList();
+      els.addFriendForm.reset();
     });
 
     // Notify opponent immediately when tab/app is closed or refreshed
@@ -1594,6 +1822,8 @@
     });
     applyTheme(appState.theme);
     applyMoveGuidesUI();
+    renderProfileUI();
+    renderFriendsList();
     renderLevelGrid();
     renderStats();
     bindEvents();

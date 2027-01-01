@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2.2.2" />
+  <link rel="stylesheet" href="styles.css?v=2.3.0" />
 </head>
 <body class="theme-wood screen-home">
   <!-- ================= PAGE 1: HOME LOBBY ================= -->
@@ -30,6 +30,11 @@
       </div>
 
       <div class="home-nav-actions">
+        <button type="button" class="profile-pill" id="openProfileBtn" title="Edit Profile">
+          <span class="profile-pill-avatar" id="homeProfileAvatar">♔</span>
+          <span class="profile-pill-name" id="homeProfileName">Player</span>
+        </button>
+
         <div class="theme-pills" role="group" aria-label="Board theme">
           <button type="button" class="theme-dot wood active" data-theme-pick="wood" title="Classic Wood" aria-label="Classic Wood theme"></button>
           <button type="button" class="theme-dot green" data-theme-pick="green" title="Tournament Green" aria-label="Tournament Green theme"></button>
@@ -170,7 +175,7 @@
 
           <div class="online-split">
             <div class="my-id-box">
-              <span class="my-id-label">Your 6-Digit ID</span>
+              <span class="my-id-label">Your Permanent 6-Digit ID</span>
               <div class="my-id-row">
                 <span class="my-id-code" id="myFriendId">------</span>
                 <button type="button" class="btn btn-secondary btn-sm" id="copyIdBtn">Copy</button>
@@ -179,7 +184,7 @@
             </div>
 
             <form class="friend-form" id="sendChallengeForm" autocomplete="off">
-              <label for="friendIdInput">Friend's 6-Digit ID</label>
+              <label for="friendIdInput">Quick Invite by ID</label>
               <div class="friend-input-row">
                 <input
                   type="text"
@@ -192,6 +197,24 @@
                 <button type="submit" class="btn btn-primary" id="sendRequestBtn">Send Request</button>
                 <button type="button" class="btn btn-secondary" id="cancelRequestBtn" style="display:none;">Cancel</button>
               </div>
+            </form>
+          </div>
+
+          <!-- Saved Regular Friends List (1-Tap Invite!) -->
+          <div class="friends-section">
+            <div class="friends-head">
+              <h4>Saved Friends</h4>
+              <span class="ply-count" id="friendsCountLabel">0 saved</span>
+            </div>
+
+            <div class="friends-list" id="friendsList">
+              <div class="friends-empty">Save a regular friend's ID below for 1-tap invites!</div>
+            </div>
+
+            <form class="add-friend-form" id="addFriendForm" autocomplete="off">
+              <input type="text" id="newFriendName" maxlength="18" placeholder="Friend Name (e.g. Aman)" required />
+              <input type="text" id="newFriendId" inputmode="numeric" maxlength="6" placeholder="6-digit ID" required />
+              <button type="submit" class="btn btn-secondary btn-sm">+ Save</button>
             </form>
           </div>
         </div>
@@ -442,6 +465,58 @@
     </div>
   </div>
 
+  <!-- User Profile Modal -->
+  <div class="modal-backdrop" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-card profile-modal-card">
+      <div class="moves-modal-head">
+        <div>
+          <h3 id="profileModalTitle">Your Chess Profile</h3>
+          <span class="ply-count">Permanent ID &amp; saved stats on this device</span>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeProfileModalBtn" aria-label="Close">×</button>
+      </div>
+
+      <form class="profile-form" id="profileForm">
+        <div class="profile-avatar-row">
+          <div class="profile-avatar-preview" id="profileAvatarPreview">♔</div>
+          <div class="profile-id-meta">
+            <span class="my-id-label" style="margin:0;">Permanent Player ID</span>
+            <strong class="profile-id-big" id="profileIdDisplay">------</strong>
+          </div>
+        </div>
+
+        <label class="profile-label" for="profileNameInput">Display Name</label>
+        <input type="text" id="profileNameInput" maxlength="20" placeholder="Enter your name" required />
+
+        <div class="profile-label">Choose Avatar</div>
+        <div class="avatar-picker" id="avatarPicker">
+          <button type="button" class="avatar-opt" data-avatar="♔">♔</button>
+          <button type="button" class="avatar-opt" data-avatar="👑">👑</button>
+          <button type="button" class="avatar-opt" data-avatar="🦁">🦁</button>
+          <button type="button" class="avatar-opt" data-avatar="🐯">🐯</button>
+          <button type="button" class="avatar-opt" data-avatar="😎">😎</button>
+          <button type="button" class="avatar-opt" data-avatar="🔥">🔥</button>
+          <button type="button" class="avatar-opt" data-avatar="⚡">⚡</button>
+          <button type="button" class="avatar-opt" data-avatar="♟">♟</button>
+        </div>
+
+        <div class="profile-stats-grid">
+          <div class="pstat"><span id="pStatWins">0</span><small>Wins</small></div>
+          <div class="pstat"><span id="pStatDraws">0</span><small>Draws</small></div>
+          <div class="pstat"><span id="pStatLosses">0</span><small>Losses</small></div>
+          <div class="pstat"><span id="pStatWinRate">0%</span><small>Win Rate</small></div>
+        </div>
+
+        <div class="profile-level-row">
+          <span>AI Progress:</span>
+          <strong id="pStatLevel">Level 1 / 6 Unlocked</strong>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">Save Profile</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Incoming Video Call Modal -->
   <div class="modal-backdrop" id="callInviteModal" role="dialog" aria-modal="true" aria-labelledby="callInviteTitle">
     <div class="modal-card gameover-card">
@@ -472,11 +547,11 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="engine.js?v=2.2.2"></script>
-  <script src="pieces.js?v=2.2.2"></script>
-  <script src="board3d.js?v=2.2.2"></script>
-  <script src="online.js?v=2.2.2"></script>
-  <script src="app.js?v=2.2.2"></script>
+  <script src="engine.js?v=2.3.0"></script>
+  <script src="pieces.js?v=2.3.0"></script>
+  <script src="board3d.js?v=2.3.0"></script>
+  <script src="online.js?v=2.3.0"></script>
+  <script src="app.js?v=2.3.0"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
       window.addEventListener('load', () => {

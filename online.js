@@ -14,8 +14,10 @@
       this.cb = callbacks;
       this.peer = null;
       this.conn = null;
-      this.myId = null;
+      this.myId = callbacks.preferredId || null;
+      this.profile = callbacks.profile || { name: 'Player', avatar: '♔' };
       this.remoteId = null;
+      this.remoteProfile = null;
       this.status = 'idle'; // idle | connecting | ready | requesting | incoming | connected | error
       this.retries = 0;
       this.pendingIncoming = null; // { conn, fromId, timeControlSec }
@@ -313,13 +315,24 @@
 
       this.destroyPeerOnly();
       this.retries = 0;
-      this.openPeerWithRandomId();
+      this.openPeerWithRandomId(!forceNewId);
     }
 
-    openPeerWithRandomId() {
-      const code = randomSixDigits();
+    setProfile(profile) {
+      if (!profile) return;
+      this.profile = {
+        name: String(profile.name || 'Player').trim().slice(0, 20) || 'Player',
+        avatar: String(profile.avatar || '♔').slice(0, 4) || '♔',
+      };
+    }
+
+    openPeerWithRandomId(preferSaved = true) {
+      const code = preferSaved && /^\d{6}$/.test(String(this.myId || ''))
+        ? String(this.myId)
+        : randomSixDigits();
       this.myId = code;
-      this.setStatus('connecting', 'Generating 6-digit ID...');
+      this.cb.onIdAssigned?.(code);
+      this.setStatus('connecting', 'Connecting...');
 
       try {
         this.peer = new window.Peer(PEER_PREFIX + code, {
@@ -359,7 +372,7 @@
         if (type === 'unavailable-id' && this.retries < MAX_ID_RETRIES) {
           this.retries++;
           this.destroyPeerOnly();
-          this.openPeerWithRandomId();
+          this.openPeerWithRandomId(false);
           return;
         }
         if (type === 'peer-unavailable') {
@@ -414,6 +427,7 @@
         this.sendRaw({
           type: 'CHALLENGE',
           fromId: this.myId,
+          profile: this.profile,
           timeControlSec,
         });
         this.setStatus('requesting', `Waiting for ${clean} to accept...`);
@@ -459,11 +473,13 @@
           this.pendingIncoming = {
             conn: incomingConn,
             fromId: data.fromId || 'Friend',
+            profile: data.profile || { name: `Friend ${data.fromId || ''}`.trim(), avatar: '♟' },
             timeControlSec: Number(data.timeControlSec) || 0,
           };
-          this.setStatus('incoming', `Request from ${this.pendingIncoming.fromId}`);
+          this.setStatus('incoming', `Request from ${this.pendingIncoming.profile.name}`);
           this.cb.onIncomingChallenge?.({
             fromId: this.pendingIncoming.fromId,
+            profile: this.pendingIncoming.profile,
             timeControlSec: this.pendingIncoming.timeControlSec,
           });
           return;
@@ -484,22 +500,24 @@
 
     acceptIncomingChallenge() {
       if (!this.pendingIncoming) return null;
-      const { conn, fromId, timeControlSec } = this.pendingIncoming;
+      const { conn, fromId, profile, timeControlSec } = this.pendingIncoming;
       this.pendingIncoming = null;
       this.conn = conn;
       this.remoteId = fromId;
+      this.remoteProfile = profile || { name: `Friend ${fromId}`, avatar: '♟' };
       this.isHost = false;
 
       this.sendRaw({
         type: 'ACCEPT',
         fromId: this.myId,
+        profile: this.profile,
         timeControlSec,
       });
 
-      this.setStatus('connected', `Playing with ${fromId}`);
+      this.setStatus('connected', `Playing with ${this.remoteProfile.name}`);
       this.watchPeerConnection(conn);
       this.startHeartbeat();
-      const info = { color: 'b', opponentId: fromId, timeControlSec };
+      const info = { color: 'b', opponentId: fromId, opponentProfile: this.remoteProfile, timeControlSec };
       this.cb.onMatchStart?.(info);
       return info;
     }
@@ -550,12 +568,14 @@
           this.pendingOutgoing = null;
           this.isHost = true;
           this.remoteId = data.fromId || this.remoteId;
-          this.setStatus('connected', `Playing with ${this.remoteId}`);
+          this.remoteProfile = data.profile || { name: `Friend ${this.remoteId}`, avatar: '♟' };
+          this.setStatus('connected', `Playing with ${this.remoteProfile.name}`);
           this.watchPeerConnection(conn);
           this.startHeartbeat();
           this.cb.onMatchStart?.({
             color: 'w',
             opponentId: this.remoteId,
+            opponentProfile: this.remoteProfile,
             timeControlSec: tc,
           });
           break;
