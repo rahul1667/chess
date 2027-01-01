@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2.3.2" />
+  <link rel="stylesheet" href="styles.css?v=2.3.3" />
 </head>
 <body class="theme-wood screen-home">
   <!-- ================= PAGE 1: HOME LOBBY ================= -->
@@ -79,17 +79,17 @@
         </div>
       </div>
 
-      <!-- 3 Main Mode Cards -->
+      <!-- 3 Main Mode Cards (Online First → 2 Players → vs Computer Last) -->
       <div class="mode-grid" id="modeGrid">
-        <!-- Card 1: vs Computer -->
-        <button type="button" class="mode-card" id="pickAiCard" data-select="ai">
+        <!-- Card 1: Play with Friend Online -->
+        <button type="button" class="mode-card featured" id="pickOnlineCard" data-select="online">
           <div class="mode-card-top">
-            <div class="mode-icon gold">🤖</div>
-            <span class="mode-chip">6 Levels</span>
+            <div class="mode-icon sky">🌐</div>
+            <span class="mode-chip live">● Live Online</span>
           </div>
-          <h2>vs Computer</h2>
-          <p>Win Level 1 to unlock Level 2, 3, 4, 5 &amp; 6 — progress stays unlocked forever!</p>
-          <span class="mode-cta">Choose Level →</span>
+          <h2>Play with Friend</h2>
+          <p>Get a unique 6-digit ID, share it on WhatsApp, and play live with video call &amp; timers.</p>
+          <span class="mode-cta">Get 6-Digit ID →</span>
         </button>
 
         <!-- Card 2: 2 Players Local -->
@@ -103,15 +103,15 @@
           <span class="mode-cta">Play Together →</span>
         </button>
 
-        <!-- Card 3: Play with Friend Online -->
-        <button type="button" class="mode-card featured" id="pickOnlineCard" data-select="online">
+        <!-- Card 3: vs Computer -->
+        <button type="button" class="mode-card" id="pickAiCard" data-select="ai">
           <div class="mode-card-top">
-            <div class="mode-icon sky">🌐</div>
-            <span class="mode-chip live">● Live Online</span>
+            <div class="mode-icon gold">🤖</div>
+            <span class="mode-chip">6 Levels</span>
           </div>
-          <h2>Play with Friend</h2>
-          <p>Get a unique 6-digit ID, share it with your friend, and play live with synced timers.</p>
-          <span class="mode-cta">Get 6-Digit ID →</span>
+          <h2>vs Computer</h2>
+          <p>Win Level 1 to unlock Level 2, 3, 4, 5 &amp; 6 — progress stays unlocked forever!</p>
+          <span class="mode-cta">Choose Level →</span>
         </button>
       </div>
 
@@ -181,6 +181,9 @@
                 <button type="button" class="btn btn-secondary btn-sm" id="copyIdBtn">Copy</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="refreshIdBtn" title="Generate new ID">↻</button>
               </div>
+              <button type="button" class="btn btn-whatsapp btn-sm btn-full" id="shareWhatsappIdBtn">
+                💬 Share ID on WhatsApp
+              </button>
             </div>
 
             <form class="friend-form" id="sendChallengeForm" autocomplete="off">
@@ -218,6 +221,12 @@
             </form>
           </div>
         </div>
+      </div>
+
+      <div class="home-share-strip">
+        <button type="button" class="btn btn-whatsapp" id="homeWhatsappShareBtn">
+          💬 Share RoyalChess on WhatsApp
+        </button>
       </div>
 
       <footer class="home-footer">
@@ -578,11 +587,11 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="engine.js?v=2.3.2"></script>
-  <script src="pieces.js?v=2.3.2"></script>
-  <script src="board3d.js?v=2.3.2"></script>
-  <script src="online.js?v=2.3.2"></script>
-  <script src="app.js?v=2.3.2"></script>
+  <script src="engine.js?v=2.3.3"></script>
+  <script src="pieces.js?v=2.3.3"></script>
+  <script src="board3d.js?v=2.3.3"></script>
+  <script src="online.js?v=2.3.3"></script>
+  <script src="app.js?v=2.3.3"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
       window.addEventListener('load', () => {

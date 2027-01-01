@@ -170,6 +170,8 @@
     myFriendId: document.getElementById('myFriendId'),
     copyIdBtn: document.getElementById('copyIdBtn'),
     refreshIdBtn: document.getElementById('refreshIdBtn'),
+    shareWhatsappIdBtn: document.getElementById('shareWhatsappIdBtn'),
+    homeWhatsappShareBtn: document.getElementById('homeWhatsappShareBtn'),
     sendChallengeForm: document.getElementById('sendChallengeForm'),
     friendIdInput: document.getElementById('friendIdInput'),
     sendRequestBtn: document.getElementById('sendRequestBtn'),
@@ -1647,6 +1649,29 @@
       appState.online.connect(true);
     });
 
+    const openWhatsAppShare = (includeId = false) => {
+      const baseUrl = (location.protocol === 'http:' || location.protocol === 'https:')
+        ? `${location.origin}${location.pathname}`
+        : 'https://rahul1667.github.io/chess/';
+      const myId = appState.online?.myId || appState.profile.id;
+      const myName = appState.profile.name && appState.profile.name !== 'Player' ? appState.profile.name : 'Me';
+      let msg;
+      if (includeId && /^\d{6}$/.test(String(myId || ''))) {
+        const inviteUrl = `${baseUrl}?id=${myId}`;
+        msg = `♟️ Play live 3D Chess + Video Call with ${myName} on RoyalChess!\n\n🆔 My 6-Digit ID: ${myId}\n🎮 Tap to join & Send Request:\n${inviteUrl}`;
+      } else if (/^\d{6}$/.test(String(myId || ''))) {
+        const inviteUrl = `${baseUrl}?id=${myId}`;
+        msg = `♟️ Join me on RoyalChess — Free 3D Chess with Friends, Voice/Video Call & 6 AI Levels!\n\n🆔 My ID: ${myId}\nPlay now: ${inviteUrl}`;
+      } else {
+        msg = `♟️ Join me on RoyalChess — Free 3D Chess with Friends, Live Video Call & 6 AI Levels!\nPlay now: ${baseUrl}`;
+      }
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+    };
+
+    els.shareWhatsappIdBtn?.addEventListener('click', () => openWhatsAppShare(true));
+    els.homeWhatsappShareBtn?.addEventListener('click', () => openWhatsAppShare(false));
+
     els.friendIdInput.addEventListener('input', () => {
       els.friendIdInput.value = els.friendIdInput.value.replace(/\D/g, '').slice(0, 6);
     });
@@ -1929,6 +1954,17 @@
     renderLevelGrid();
     renderStats();
     bindEvents();
+
+    // Auto-open Online Friend drawer with pre-filled ID if opened from a WhatsApp invite link (?id=123456)
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const inviteId = (params.get('id') || '').replace(/\D/g, '').slice(0, 6);
+      if (/^\d{6}$/.test(inviteId)) {
+        selectLobbyMode('online');
+        if (els.friendIdInput) els.friendIdInput.value = inviteId;
+        showToast(`Friend ID ${inviteId} loaded! Tap Send Request.`);
+      }
+    } catch {}
   }
 
   init();

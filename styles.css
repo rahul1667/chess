@@ -2979,3 +2979,35 @@ body.screen-game .page-game {
     padding: 3px 6px !important;
   }
 }
+
+/* WhatsApp Share Buttons (v2.3.3) */
+.btn-whatsapp {
+  background: linear-gradient(135deg, #25D366 0%, #1DA851 100%);
+  color: #081F10;
+  border: 1px solid rgba(112, 240, 157, 0.45);
+  font-weight: 800;
+  box-shadow: 0 6px 18px rgba(37, 211, 102, 0.24);
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.btn-whatsapp:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(37, 211, 102, 0.34);
+}
+
+.my-id-box .btn-whatsapp {
+  margin-top: 10px;
+}
+
+.home-share-strip {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.home-share-strip .btn-whatsapp {
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+}
