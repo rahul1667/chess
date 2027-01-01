@@ -110,6 +110,8 @@
     profile: loadProfile(),
     friends: loadFriends(),
     editingAvatar: '♔',
+    pendingSaveFriend: null, // { id, name, avatar }
+    pendingAutoInviteId: null,
 
     soundOn: localStorage.getItem(STORAGE_SOUND) !== '0',
     theme: localStorage.getItem(STORAGE_THEME) || 'wood',
@@ -143,6 +145,13 @@
     addFriendForm: document.getElementById('addFriendForm'),
     newFriendName: document.getElementById('newFriendName'),
     newFriendId: document.getElementById('newFriendId'),
+    saveFriendModal: document.getElementById('saveFriendModal'),
+    saveFriendForm: document.getElementById('saveFriendForm'),
+    closeSaveFriendBtn: document.getElementById('closeSaveFriendBtn'),
+    skipSaveFriendBtn: document.getElementById('skipSaveFriendBtn'),
+    saveFriendAvatarPreview: document.getElementById('saveFriendAvatarPreview'),
+    saveFriendIdDisplay: document.getElementById('saveFriendIdDisplay'),
+    saveFriendNameInput: document.getElementById('saveFriendNameInput'),
     homeStatWins: document.getElementById('homeStatWins'),
     homeStatDraws: document.getElementById('homeStatDraws'),
     homeStatLosses: document.getElementById('homeStatLosses'),
@@ -578,6 +587,8 @@
     els.promoModal.classList.remove('open');
     els.movesModal.classList.remove('open');
     els.disconnectModal?.classList.remove('open');
+    els.saveFriendModal?.classList.remove('open');
+    appState.pendingSaveFriend = null;
     appState.online?.endCall(false);
     resetCallUI();
     document.body.classList.remove('screen-game');
@@ -1256,7 +1267,7 @@
     if (!els.friendsList) return;
     if (els.friendsCountLabel) els.friendsCountLabel.textContent = `${appState.friends.length} saved`;
     if (appState.friends.length === 0) {
-      els.friendsList.innerHTML = '<div class="friends-empty">Save a regular friend\'s ID below for 1-tap invites!</div>';
+      els.friendsList.innerHTML = '<div class="friends-empty">Connect with a 6-digit ID once — we\'ll ask to save them here for 1-tap Send Request!</div>';
       return;
     }
 
@@ -1270,7 +1281,7 @@
           </div>
         </div>
         <div class="friend-actions">
-          <button type="button" class="btn btn-primary btn-sm" data-invite-id="${escapeHtml(f.id)}">⚔️ Invite</button>
+          <button type="button" class="btn btn-primary btn-sm friend-send-btn" data-invite-id="${escapeHtml(f.id)}">Send Request</button>
           <button type="button" class="friend-remove-btn" data-remove-id="${escapeHtml(f.id)}" title="Remove friend">×</button>
         </div>
       </div>
@@ -1281,10 +1292,17 @@
         const fid = btn.dataset.inviteId;
         initOnlineClient();
         if (appState.online) {
-          if (appState.online.status === 'idle') appState.online.connect(false);
           appState.online.setProfile(appState.profile);
           els.friendIdInput.value = fid;
-          appState.online.sendRequest(fid, 0);
+          if (appState.online.status === 'ready') {
+            appState.online.sendRequest(fid, 0);
+          } else {
+            appState.pendingAutoInviteId = fid;
+            if (appState.online.status === 'idle' || appState.online.status === 'error') {
+              appState.online.connect(false);
+            }
+            showToast('Connecting... request will send automatically!');
+          }
         }
       });
     });
@@ -1298,6 +1316,29 @@
         showToast('Friend removed.');
       });
     });
+  }
+
+  function promptSaveNewFriend(id, profile) {
+    if (!/^\d{6}$/.test(String(id || ''))) return;
+    if (id === appState.profile.id) return;
+    if (appState.friends.some((f) => f.id === id)) return;
+
+    const rawName = String(profile?.name || '').trim();
+    const suggestedName = rawName && rawName.toLowerCase() !== 'player'
+      ? rawName.slice(0, 18)
+      : `Friend ${id}`;
+    const avatar = String(profile?.avatar || '♟').slice(0, 4);
+
+    appState.pendingSaveFriend = { id, name: suggestedName, avatar };
+    if (els.saveFriendAvatarPreview) els.saveFriendAvatarPreview.textContent = avatar;
+    if (els.saveFriendIdDisplay) els.saveFriendIdDisplay.textContent = id;
+    if (els.saveFriendNameInput) els.saveFriendNameInput.value = suggestedName;
+    els.saveFriendModal?.classList.add('open');
+  }
+
+  function closeSaveFriendModal() {
+    els.saveFriendModal?.classList.remove('open');
+    appState.pendingSaveFriend = null;
   }
 
   function openProfileModal() {
@@ -1330,6 +1371,15 @@
         const requesting = status === 'requesting';
         els.sendRequestBtn.style.display = requesting ? 'none' : 'inline-flex';
         els.cancelRequestBtn.style.display = requesting ? 'inline-flex' : 'none';
+        if (status === 'ready' && appState.pendingAutoInviteId) {
+          const autoId = appState.pendingAutoInviteId;
+          appState.pendingAutoInviteId = null;
+          setTimeout(() => {
+            if (appState.online && appState.online.status === 'ready') {
+              appState.online.sendRequest(autoId, 0);
+            }
+          }, 80);
+        }
       },
       onError: (msg) => showToast(msg),
       onIncomingChallenge: ({ fromId, profile }) => {
@@ -1363,6 +1413,14 @@
         startNewGame();
         const disp = saved?.name || appState.onlineOpponentProfile.name || opponentId;
         showToast(`Live match vs ${disp}! You play ${color === E.WHITE ? 'White' : 'Black'}`);
+        // First time connecting with this 6-digit ID? Ask to save friend right away!
+        if (!saved && /^\d{6}$/.test(String(opponentId || ''))) {
+          setTimeout(() => {
+            if (appState.onlineConnected && appState.onlineOpponentId === opponentId) {
+              promptSaveNewFriend(opponentId, appState.onlineOpponentProfile);
+            }
+          }, 260);
+        }
       },
       onRemoteMove: (data) => {
         if (!appState.onlineConnected) return;
@@ -1729,6 +1787,7 @@
         els.optionsModal?.classList.remove('open');
         els.emojiModal?.classList.remove('open');
         els.profileModal?.classList.remove('open');
+        closeSaveFriendModal();
         if (appState.screen === 'game') render3DBoard(false);
       } else if (appState.screen === 'game' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -1786,6 +1845,34 @@
       saveFriendsData();
       renderFriendsList();
       els.addFriendForm.reset();
+    });
+
+    // First-time Save Friend Prompt Modal Events
+    els.closeSaveFriendBtn?.addEventListener('click', closeSaveFriendModal);
+    els.skipSaveFriendBtn?.addEventListener('click', closeSaveFriendModal);
+    els.saveFriendModal?.addEventListener('click', (e) => {
+      if (e.target === els.saveFriendModal) closeSaveFriendModal();
+    });
+    els.saveFriendForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const pending = appState.pendingSaveFriend;
+      if (!pending) {
+        closeSaveFriendModal();
+        return;
+      }
+      const cleanName = (els.saveFriendNameInput?.value || '').trim().slice(0, 18) || pending.name;
+      const existing = appState.friends.find((f) => f.id === pending.id);
+      if (existing) {
+        existing.name = cleanName;
+        existing.avatar = pending.avatar || existing.avatar;
+      } else {
+        appState.friends.unshift({ id: pending.id, name: cleanName, avatar: pending.avatar || '♟' });
+      }
+      saveFriendsData();
+      renderFriendsList();
+      renderPlayerBars();
+      closeSaveFriendModal();
+      showToast(`Saved ${cleanName}! Next time send request in 1 tap.`);
     });
 
     // Notify opponent immediately when tab/app is closed or refreshed

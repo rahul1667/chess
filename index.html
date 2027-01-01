@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2.3.0" />
+  <link rel="stylesheet" href="styles.css?v=2.3.1" />
 </head>
 <body class="theme-wood screen-home">
   <!-- ================= PAGE 1: HOME LOBBY ================= -->
@@ -200,7 +200,7 @@
             </form>
           </div>
 
-          <!-- Saved Regular Friends List (1-Tap Invite!) -->
+          <!-- Saved Regular Friends List (1-Tap Send Request!) -->
           <div class="friends-section">
             <div class="friends-head">
               <h4>Saved Friends</h4>
@@ -208,7 +208,7 @@
             </div>
 
             <div class="friends-list" id="friendsList">
-              <div class="friends-empty">Save a regular friend's ID below for 1-tap invites!</div>
+              <div class="friends-empty">Connect with a 6-digit ID once — we'll ask to save them here for 1-tap Send Request!</div>
             </div>
 
             <form class="add-friend-form" id="addFriendForm" autocomplete="off">
@@ -517,6 +517,37 @@
     </div>
   </div>
 
+  <!-- Save New Friend Prompt Modal (first time connecting with a 6-digit ID) -->
+  <div class="modal-backdrop" id="saveFriendModal" role="dialog" aria-modal="true" aria-labelledby="saveFriendTitle">
+    <div class="modal-card profile-modal-card save-friend-modal-card">
+      <div class="moves-modal-head">
+        <div>
+          <h3 id="saveFriendTitle">Save This Friend?</h3>
+          <span class="ply-count">Next time, send request in 1 tap by name!</span>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeSaveFriendBtn" aria-label="Close">×</button>
+      </div>
+
+      <form class="profile-form" id="saveFriendForm" autocomplete="off">
+        <div class="profile-avatar-row">
+          <div class="profile-avatar-preview" id="saveFriendAvatarPreview">♟</div>
+          <div class="profile-id-meta">
+            <span class="my-id-label" style="margin:0;">Connected 6-Digit ID</span>
+            <strong class="profile-id-big" id="saveFriendIdDisplay">------</strong>
+          </div>
+        </div>
+
+        <label class="profile-label" for="saveFriendNameInput">Friend Username / Name</label>
+        <input type="text" id="saveFriendNameInput" maxlength="18" placeholder="Enter friend name" required />
+
+        <div class="save-friend-actions">
+          <button type="submit" class="btn btn-primary">💾 Save Friend</button>
+          <button type="button" class="btn btn-secondary" id="skipSaveFriendBtn">Not Now</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Incoming Video Call Modal -->
   <div class="modal-backdrop" id="callInviteModal" role="dialog" aria-modal="true" aria-labelledby="callInviteTitle">
     <div class="modal-card gameover-card">
@@ -547,11 +578,11 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="engine.js?v=2.3.0"></script>
-  <script src="pieces.js?v=2.3.0"></script>
-  <script src="board3d.js?v=2.3.0"></script>
-  <script src="online.js?v=2.3.0"></script>
-  <script src="app.js?v=2.3.0"></script>
+  <script src="engine.js?v=2.3.1"></script>
+  <script src="pieces.js?v=2.3.1"></script>
+  <script src="board3d.js?v=2.3.1"></script>
+  <script src="online.js?v=2.3.1"></script>
+  <script src="app.js?v=2.3.1"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
       window.addEventListener('load', () => {

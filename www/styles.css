@@ -2714,6 +2714,23 @@ body.screen-game .page-game {
   color: var(--accent);
 }
 
+.save-friend-modal-card {
+  max-width: 380px;
+}
+
+.save-friend-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.friend-send-btn {
+  white-space: nowrap;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+}
+
 @media (max-width: 540px) {
   .add-friend-form {
     grid-template-columns: 1fr;

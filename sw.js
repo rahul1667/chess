@@ -1,5 +1,5 @@
 // RoyalChess Offline Service Worker
-const CACHE_NAME = 'royalchess-v2.3.0';
+const CACHE_NAME = 'royalchess-v2.3.1';
 const CORE_ASSETS = [
   './',
   './index.html',
