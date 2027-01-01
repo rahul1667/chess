@@ -8,6 +8,7 @@
   const STORAGE_STATS = 'royalchess_stats_v1';
   const STORAGE_THEME = 'royalchess_theme_v1';
   const STORAGE_SOUND = 'royalchess_sound_v1';
+  const STORAGE_3D = 'royalchess_3d_v1';
 
   const appState = {
     screen: 'home', // 'home' | 'game'
@@ -45,6 +46,7 @@
 
     soundOn: localStorage.getItem(STORAGE_SOUND) !== '0',
     theme: localStorage.getItem(STORAGE_THEME) || 'wood',
+    is3d: localStorage.getItem(STORAGE_3D) !== '0',
     stats: loadStats(),
     dragFrom: null,
   };
@@ -103,6 +105,7 @@
     hintBtn: document.getElementById('hintBtn'),
     resignBtn: document.getElementById('resignBtn'),
     flipBtn: document.getElementById('flipBtn'),
+    toggle3dBtn: document.getElementById('toggle3dBtn'),
     movesList: document.getElementById('movesList'),
     moveCountLabel: document.getElementById('moveCountLabel'),
     moveCountBadge: document.getElementById('moveCountBadge'),
@@ -209,6 +212,19 @@
     els.toast.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2300);
+  }
+
+  function apply3dMode(enabled) {
+    appState.is3d = Boolean(enabled);
+    document.body.classList.toggle('board-3d', appState.is3d);
+    if (els.toggle3dBtn) {
+      els.toggle3dBtn.classList.toggle('active-3d', appState.is3d);
+      els.toggle3dBtn.setAttribute('aria-pressed', String(appState.is3d));
+      els.toggle3dBtn.textContent = appState.is3d ? '🧊 3D' : '▦ 2D';
+    }
+    try {
+      localStorage.setItem(STORAGE_3D, appState.is3d ? '1' : '0');
+    } catch {}
   }
 
   function applyTheme(theme) {
@@ -1113,6 +1129,17 @@
       renderAll();
     });
 
+    if (els.toggle3dBtn) {
+      els.toggle3dBtn.addEventListener('click', () => {
+        apply3dMode(!appState.is3d);
+        showToast(appState.is3d ? '3D Board ON' : '2D Board ON');
+      });
+    }
+
+    // Prevent unwanted pinch-zoom / gesture-zoom for rock-solid gameplay stability
+    document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+    document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+
     els.resignBtn.addEventListener('click', () => {
       if (appState.mode !== 'online' || !appState.onlineConnected || isGameEffectivelyOver()) return;
       stopClock();
@@ -1172,6 +1199,7 @@
       el.textContent = appState.soundOn ? '🔊' : '🔇';
     });
     applyTheme(appState.theme);
+    apply3dMode(appState.is3d);
     renderStats();
     bindEvents();
   }
