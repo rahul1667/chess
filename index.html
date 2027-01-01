@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2.0.4" />
+  <link rel="stylesheet" href="styles.css?v=2.0.5" />
 </head>
 <body class="theme-wood screen-home">
   <!-- ================= PAGE 1: HOME LOBBY ================= -->
@@ -301,12 +301,10 @@
           <div class="clock" id="bottomClock" title="Total active time used (starts at 0:00)">0:00</div>
         </div>
 
-        <!-- Bottom Horizontal Controls Bar (Single Column, ONLY Full 3D) -->
+        <!-- Bottom Horizontal Controls Bar (Clean — New, Hint & Dots inside Options!) -->
         <div class="bottom-toolbar" role="toolbar" aria-label="Game controls">
-          <button type="button" class="btn btn-primary toolbar-btn" id="newGameBtn">↻ New</button>
+          <button type="button" class="btn btn-primary toolbar-btn" id="openOptionsBtn">⚙ Options</button>
           <button type="button" class="btn btn-secondary toolbar-btn" id="undoBtn">↩ Undo</button>
-          <button type="button" class="btn btn-secondary toolbar-btn" id="hintBtn">💡 Hint</button>
-          <button type="button" class="btn btn-secondary toolbar-btn" id="guidesToggleBtn" aria-pressed="false" title="Show/hide legal move dots on click">◎ Dots</button>
           <button type="button" class="btn btn-danger toolbar-btn" id="resignBtn" style="display:none;">🏳 Resign</button>
           <button type="button" class="btn btn-secondary toolbar-btn" id="flipBtn">⇅ Flip</button>
           <button type="button" class="btn btn-secondary toolbar-btn" id="openMovesBtn">
@@ -318,6 +316,24 @@
   </section>
 
   <!-- ================= MODALS ================= -->
+  <!-- Game Options Modal (New Match, Hint, Move Dots) -->
+  <div class="modal-backdrop" id="optionsModal" role="dialog" aria-modal="true" aria-labelledby="optionsModalTitle">
+    <div class="modal-card options-modal-card">
+      <div class="moves-modal-head">
+        <div>
+          <h3 id="optionsModalTitle">Match Options</h3>
+          <span class="ply-count">Quick tools for your current game</span>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeOptionsModalBtn" aria-label="Close">×</button>
+      </div>
+      <div class="options-stack">
+        <button type="button" class="btn btn-primary btn-full option-item" id="newGameBtn">↻ New Match</button>
+        <button type="button" class="btn btn-secondary btn-full option-item" id="hintBtn">💡 Show Hint</button>
+        <button type="button" class="btn btn-secondary btn-full option-item" id="guidesToggleBtn" aria-pressed="false">◎ Move Dots: OFF</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Move History Modal (Clean Drawer without crowding the board) -->
   <div class="modal-backdrop" id="movesModal" role="dialog" aria-modal="true" aria-labelledby="movesModalTitle">
     <div class="modal-card moves-modal-card">
@@ -388,11 +404,11 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="engine.js?v=2.0.4"></script>
-  <script src="pieces.js?v=2.0.4"></script>
-  <script src="board3d.js?v=2.0.4"></script>
-  <script src="online.js?v=2.0.4"></script>
-  <script src="app.js?v=2.0.4"></script>
+  <script src="engine.js?v=2.0.5"></script>
+  <script src="pieces.js?v=2.0.5"></script>
+  <script src="board3d.js?v=2.0.5"></script>
+  <script src="online.js?v=2.0.5"></script>
+  <script src="app.js?v=2.0.5"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
       window.addEventListener('load', () => {

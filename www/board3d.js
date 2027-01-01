@@ -322,11 +322,11 @@
       frontFill.position.set(-4, 6, 10);
       this.scene.add(frontFill);
 
-      // White pieces: Matching Warm Pearl Ivory (harmonizes cleanly with #7F665E)
+      // White pieces: Exact user-requested #FBF5DE (soft warm champagne cream)
       this.whiteMat = new THREE.MeshStandardMaterial({
-        color: 0xF4EAE0,
-        roughness: 0.26,
-        metalness: 0.22,
+        color: 0xFBF5DE,
+        roughness: 0.25,
+        metalness: 0.2,
       });
       // Black pieces: Exact user-requested #7F665E (polished mocha / rosewood-bronze)
       this.blackMat = new THREE.MeshStandardMaterial({

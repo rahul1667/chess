@@ -97,6 +97,9 @@
     topClock: document.getElementById('topClock'),
     bottomClock: document.getElementById('bottomClock'),
     matchModeLabel: document.getElementById('matchModeLabel'),
+    openOptionsBtn: document.getElementById('openOptionsBtn'),
+    optionsModal: document.getElementById('optionsModal'),
+    closeOptionsModalBtn: document.getElementById('closeOptionsModalBtn'),
     newGameBtn: document.getElementById('newGameBtn'),
     undoBtn: document.getElementById('undoBtn'),
     hintBtn: document.getElementById('hintBtn'),
@@ -272,7 +275,7 @@
     if (!els.guidesToggleBtn) return;
     els.guidesToggleBtn.classList.toggle('active-3d', appState.showMoveGuides);
     els.guidesToggleBtn.setAttribute('aria-pressed', String(appState.showMoveGuides));
-    els.guidesToggleBtn.textContent = appState.showMoveGuides ? '◉ Dots' : '◎ Dots';
+    els.guidesToggleBtn.textContent = appState.showMoveGuides ? '◉ Move Dots: ON' : '◎ Move Dots: OFF';
   }
 
   function render3DBoard(syncPieces = true) {
@@ -433,7 +436,7 @@
     els.undoBtn.style.display = isOnline ? 'none' : 'inline-flex';
     els.hintBtn.style.display = isOnline ? 'none' : 'inline-flex';
     els.resignBtn.style.display = isOnline && appState.onlineConnected && !isGameEffectivelyOver() ? 'inline-flex' : 'none';
-    els.newGameBtn.textContent = isOnline ? '← Leave' : '↻ New';
+    els.newGameBtn.textContent = isOnline ? '← Leave Match' : '↻ New Match';
 
     if (appState.mode === 'ai') els.matchModeLabel.textContent = `vs Computer • ${getDiffLabel(appState.difficulty)}`;
     else if (appState.mode === 'pvp') els.matchModeLabel.textContent = '2 Players • Same Device';
@@ -998,13 +1001,23 @@
     els.backHomeBtn.addEventListener('click', showHome);
     els.gameOverHomeBtn.addEventListener('click', showHome);
 
+    els.openOptionsBtn?.addEventListener('click', () => els.optionsModal.classList.add('open'));
+    els.closeOptionsModalBtn?.addEventListener('click', () => els.optionsModal.classList.remove('open'));
+    els.optionsModal?.addEventListener('click', (e) => {
+      if (e.target === els.optionsModal) els.optionsModal.classList.remove('open');
+    });
+
     els.newGameBtn.addEventListener('click', () => {
+      els.optionsModal?.classList.remove('open');
       if (appState.mode === 'online') { showHome(); return; }
       startNewGame();
     });
 
     els.undoBtn.addEventListener('click', handleUndo);
-    els.hintBtn.addEventListener('click', handleHint);
+    els.hintBtn.addEventListener('click', () => {
+      els.optionsModal?.classList.remove('open');
+      handleHint();
+    });
     if (els.guidesToggleBtn) {
       els.guidesToggleBtn.addEventListener('click', () => {
         appState.showMoveGuides = !appState.showMoveGuides;
@@ -1055,6 +1068,7 @@
         appState.legalForSelected = [];
         els.gameOverModal.classList.remove('open');
         els.movesModal.classList.remove('open');
+        els.optionsModal?.classList.remove('open');
         if (appState.screen === 'game') render3DBoard(false);
       } else if (appState.screen === 'game' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
